@@ -5,6 +5,9 @@
 # bash/aliases guards `cd` with `command -v` — coreutil fallback kicks in.
 zoxide
 
+# Go comes from Omarchy's dev-env channel (mise), so a pacman copy is dropped.
+go
+
 # inxi remains because omarchy-debug uses it directly.
 lazygit
 plocate

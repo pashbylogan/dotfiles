@@ -41,7 +41,7 @@ jobs:
 
       # Without Lua the global-workspace adapter contracts skip silently.
       - name: Install Lua
-        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends lua5.4
+        run: sudo apt-get install -y --no-install-recommends lua5.4 || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends lua5.4; }
 
       - name: Tool versions
         run: make tools

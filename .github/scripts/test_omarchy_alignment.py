@@ -22,12 +22,12 @@ class OmarchyAlignmentTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.home = Path(self.temporary.name)
 
-    def run_shell(self, body, path=None):
+    def run_shell(self, body):
         result = subprocess.run(
             ['/bin/bash', '-c',
              'pretty() { echo "$1"; }; pass() { echo PASS; }; miss() { echo MISS; };\n' + body],
             env={**os.environ, 'HOME': str(self.home),
-                 'PATH': str(path or '/usr/bin'), 'REPO': str(REPO)},
+                 'PATH': '/usr/bin', 'REPO': str(REPO)},
             capture_output=True, text=True, timeout=10,
         )
         self.assertEqual(result.returncode, 0, result.stderr)

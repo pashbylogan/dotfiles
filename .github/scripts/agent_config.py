@@ -8,9 +8,8 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import tempfile
 
-from agent_skills import REPO, atomic_json, install_lock, real_parents
+from agent_skills import REPO, atomic_json, atomic_write, install_lock, real_parents
 from agent_sources import validate_sources
 
 # Omarchy 4.6's shared rules file; each harness entry point links to it, the
@@ -21,6 +20,12 @@ LINKS = ('.pi/agent/AGENTS.md', '.codex/AGENTS.md',
 STATIC = {
     '.claude/statusline-command.sh': 'claude/.claude/statusline-command.sh',
 }
+
+
+def relink(link, target):
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.unlink(missing_ok=True)
+    link.symlink_to(target)
 
 
 class PiConfig:
@@ -103,27 +108,22 @@ class PiConfig:
             # Omarchy links it only in migrations; restore a missing or dangling
             # link, never a folder of the user's own.
             if not self.link.exists():
-                self.link.parent.mkdir(parents=True, exist_ok=True)
-                self.link.unlink(missing_ok=True)
-                self.link.symlink_to(self.omarchy)
+                relink(self.link, self.omarchy)
             return
         pin = self.pin()
         if self.omarchy_current(pin):
             return
+        git = ['git', '-C', str(self.checkout)]
+        if not (self.checkout / '.git').exists():
+            self.checkout.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(['git', 'clone', '--depth', '1', '--filter=blob:none', '--no-checkout', '--sparse',
+                            pin['repository'], str(self.checkout)], env=self.env, check=True)
+            subprocess.run([*git, 'sparse-checkout', 'set', pin['subpath']], env=self.env, check=True)
         if not self.git_at(self.checkout, pin['commit']):
-            if not (self.checkout / '.git').exists():
-                self.checkout.parent.mkdir(parents=True, exist_ok=True)
-                subprocess.run(['git', 'clone', '--depth', '1', '--filter=blob:none', '--no-checkout', '--sparse',
-                                pin['repository'], str(self.checkout)], env=self.env, check=True)
-                subprocess.run(['git', '-C', str(self.checkout), 'sparse-checkout', 'set', pin['subpath']],
-                               env=self.env, check=True)
-            subprocess.run(['git', '-C', str(self.checkout), 'fetch', '--depth', '1', '--filter=blob:none', 'origin',
-                            pin['commit']], env=self.env, check=True)
-            subprocess.run(['git', '-C', str(self.checkout), 'checkout', '--force', '--detach',
-                            pin['commit']], env=self.env, check=True)
-        self.link.parent.mkdir(parents=True, exist_ok=True)
-        self.link.unlink(missing_ok=True)
-        self.link.symlink_to(self.checkout / pin['subpath'])
+            subprocess.run([*git, 'fetch', '--depth', '1', '--filter=blob:none', 'origin', pin['commit']],
+                           env=self.env, check=True)
+            subprocess.run([*git, 'checkout', '--force', '--detach', pin['commit']], env=self.env, check=True)
+        relink(self.link, self.checkout / pin['subpath'])
 
     def install(self):
         # Preflight all inputs before any command or write. [D-IDEMPOTENT]
@@ -217,24 +217,13 @@ class AgentConfig:
         subprocess.run(self.stow_command() + ['--simulate'], check=True)
         subprocess.run(self.stow_command(), check=True)
         canonical = self.home / CANONICAL
-        canonical.parent.mkdir(parents=True, exist_ok=True)
         if not canonical.exists() or canonical.read_bytes() != content:
-            with tempfile.NamedTemporaryFile(dir=canonical.parent, delete=False) as stream:
-                tmp = Path(stream.name)
-                stream.write(content)
-            try:
-                tmp.chmod(0o644)
-                tmp.replace(canonical)
-            finally:
-                tmp.unlink(missing_ok=True)
+            atomic_write(canonical, content, 0o644)
         atomic_json(self.state, {'version': 1, 'files': {CANONICAL: desired}})
         for relative in LINKS:
             dest = self.home / relative
-            if dest.is_symlink() and dest.resolve() == canonical:
-                continue
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.unlink(missing_ok=True)
-            dest.symlink_to(canonical)
+            if not (dest.is_symlink() and dest.resolve() == canonical):
+                relink(dest, canonical)
         self.pi.install()
         self.verify_assets()
 

@@ -206,12 +206,12 @@
               pacman/AUR or hand-rolled installers. Since Omarchy 4.6,
               <code>uv</code> is an <code>omarchy-base</code> package (migration
               <code>1795441383.sh</code>), so the overlay no longer reconciles
-              it. <code>./install</code> actively reconciles Go: if pacman owns
-              it, <code>omarchy pkg drop</code> it (graceful on dep-conflict
-              refusal); if not on PATH, install via
-              <code>omarchy install dev-env</code>. No path pinning — omarchy
-              lands each tool wherever upstream defaults today (currently a mise
-              shim for Go), and <code>command -v</code> finds it.
+              it. <code>packages.remove.txt</code> drops a pacman copy of Go,
+              and <code>./install</code> installs it via
+              <code>omarchy install dev-env go</code> when it is not on PATH. No
+              path pinning — omarchy lands each tool wherever upstream defaults
+              today (currently a mise shim for Go), and
+              <code>command -v</code> finds it.
             </td>
             <td>
               The user's rule:

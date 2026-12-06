@@ -44,16 +44,21 @@ def real_parents(path, home):
             raise ValueError(f'Refusing non-directory or symlinked parent: {parent}')
 
 
-def atomic_json(path, data):
+def atomic_write(path, data, mode=None):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as stream:
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
         tmp = Path(stream.name)
-        json.dump(data, stream, sort_keys=True, indent=2)
-        stream.write('\n')
+        stream.write(data)
     try:
+        if mode is not None:
+            tmp.chmod(mode)
         tmp.replace(path)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def atomic_json(path, data):
+    atomic_write(path, (json.dumps(data, sort_keys=True, indent=2) + '\n').encode())
 
 
 class Deployment:

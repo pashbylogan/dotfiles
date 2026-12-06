@@ -9,14 +9,14 @@ REPO="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
 . "$REPO/lib/style.sh"
 
 # This script tests ~39 package names; one `pacman -Qq` spawn per name costs
-# ~300ms of a ~790ms run, so snapshot the installed set once instead. Safe only
+# ~300ms of a ~790ms run, so snapshot the installed set and versions once instead. Safe only
 # because verify is read-only — install mutates packages between its own checks
 # and must keep querying pacman directly.
 declare -A INSTALLED_PKGS=()
-while IFS= read -r installed_pkg; do
-  INSTALLED_PKGS["$installed_pkg"]=1
-done < <(pacman -Qq 2>/dev/null)
-unset installed_pkg
+while read -r installed_pkg installed_version; do
+  INSTALLED_PKGS["$installed_pkg"]=$installed_version
+done < <(pacman -Q 2>/dev/null)
+unset installed_pkg installed_version
 pkg_installed() { [ -n "${INSTALLED_PKGS[$1]:-}" ]; }
 
 fails=0
@@ -46,10 +46,9 @@ else
 fi
 # Hosts without Omarchy get its Pi package from a release-tag pin, which never
 # reports updates itself; Omarchy hosts notice the upgrade. [D-PI-WEB]
-PI_PIN=$(python3 -c 'import sys, tomllib
-print(tomllib.load(open(sys.argv[1], "rb"))["pi"]["omarchy"]["ref"].removeprefix("refs/tags/v").removesuffix("^{}"))' \
-  "$REPO/agents/sources.toml")
-OMARCHY_VERSION=$(omarchy version 2>/dev/null || true)
+PI_PIN=$(sed -n '/^\[pi\.omarchy\]/,/^\[/ s/^ref = "refs\/tags\/v\([^"^]*\).*/\1/p' "$REPO/agents/sources.toml")
+# The edge channel installs omarchy-dev, as omarchy-version also checks.
+OMARCHY_VERSION=${INSTALLED_PKGS["omarchy-dev"]:-${INSTALLED_PKGS["omarchy"]:-}}
 if [ "$PI_PIN" = "${OMARCHY_VERSION%-*}" ]; then
   pass "Omarchy Pi package pin matches Omarchy $PI_PIN"
 else
@@ -121,31 +120,14 @@ unset HYPR_MAIN
 
 HYPR_MODULE="$HOME/.config/hypr/dotfiles.lua"
 if grep -qF 'opacity = "0.86 0.78"' "$HYPR_MODULE" 2>/dev/null &&
-  grep -qF 'o.bind("SUPER + SPACE", "Apps menu"' "$HYPR_MODULE" 2>/dev/null &&
-  grep -qF 'o.bind("SUPER + H", "Focus on left window"' "$HYPR_MODULE" 2>/dev/null &&
+  grep -qF 'o.rebind("SUPER + SPACE", "Apps menu"' "$HYPR_MODULE" 2>/dev/null &&
+  grep -qF 'o.rebind("SUPER + H", "Focus on left window"' "$HYPR_MODULE" 2>/dev/null &&
   grep -qF '"SUPER + SHIFT + S"' "$HYPR_MODULE" 2>/dev/null &&
   grep -qF '"SUPER + ALT + SPACE"' "$HYPR_MODULE" 2>/dev/null; then
   pass "Hyprland opacity, representative binds, and conflict unbinds are present"
 else
   miss "Hyprland personal behavior is incomplete — restore/re-stow the module"
 fi
-# Repo greps cannot see Omarchy claiming one of our chords later; only the live
-# bind table shows both actions firing. [D-KEYBIND-OVERRIDES]
-if have hyprctl && HYPR_BINDS=$(hyprctl -j binds 2>/dev/null); then
-  mapfile -t HYPR_COLLISIONS < <(grep -oP 'o\.bind\("[^"]+", "\K[^"]+' "$HYPR_MODULE" |
-    jq -Rn --argjson binds "$HYPR_BINDS" -r '[inputs] as $mine | $binds
-      | map(select(.key != "")) | group_by([.modmask, .key, .submap, .release])
-      | map(select(length > 1 and any(.[]; .description as $d | $mine | index($d))))
-      | .[] | "\(.[0].key): " + (map(.description) | join(" / "))')
-  if [ "${#HYPR_COLLISIONS[@]}" -eq 0 ]; then
-    pass "no live Hyprland bind collides with an overlay bind"
-  else
-    for collision in "${HYPR_COLLISIONS[@]}"; do
-      miss "live Hyprland bind collision — unbind Omarchy's first: $collision"
-    done
-  fi
-fi
-unset HYPR_BINDS HYPR_COLLISIONS collision
 # Typo-catcher only: luac is Lua 5.5 while nvim runs LuaJIT (5.1), so this
 # parses syntax but cannot prove LuaJIT compatibility. [D-NVIM-KEYMAPS]
 check_lua_parse() {
@@ -365,20 +347,15 @@ elif [ -z "${state:-}" ]; then
 else
   miss "gcr-ssh-agent.socket $state — re-run ./install"
 fi
-check_tool() {
-  local tool="$1" current
-  if pkg_installed "$tool"; then
-    miss "$tool is pacman-owned; expected Omarchy dev-env ownership"
-    return
-  fi
-  current="$(command -v "$tool" 2>/dev/null || true)"
-  if [ -n "$current" ]; then
-    pass "$tool on PATH ($(pretty "$current"))"
-  else
-    miss "$tool not on PATH"
-  fi
-}
-check_tool go
+[ -f "$HOME/.config/environment.d/90-gcr-ssh-agent.conf" ] ||
+  miss "gcr SSH agent socket not exported to the session — re-run ./install"
+# The deny-list check below catches a pacman copy. [D-DEV-ENV]
+if go_path="$(command -v go)"; then
+  pass "go on PATH ($(pretty "$go_path"))"
+else
+  miss "go not on PATH — re-run ./install"
+fi
+unset go_path
 
 # AI-specific flows select T3 Code's Omarchy theme.
 # T3 Code is a self-updating AppImage, no longer a package. [F-APP-CHANNELS]

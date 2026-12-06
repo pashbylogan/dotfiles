@@ -271,12 +271,7 @@ unset OPENCODE_CONFIG
 
 # uv is an Omarchy base package; Go stays on Omarchy's dev-env channel so PATH
 # ownership stays consistent. [D-DEV-ENV][F-CLI][D-IDEMPOTENT]
-if pacman -Qq go >/dev/null 2>&1; then
-  info "dropping pacman copy of go (omarchy dev-env is canonical for this tool)"
-  # Package removal can fail on reverse dependencies; keep reconciliation
-  # best-effort rather than aborting unrelated installer work.
-  omarchy pkg drop go || warn "  could not drop pacman go (likely a reverse dependency); leaving it in place"
-fi
+# packages.remove.txt drops a pacman copy.
 if ! have go; then
   info "installing go via 'omarchy install dev-env go'"
   omarchy install dev-env go
@@ -329,7 +324,8 @@ success "stowed: ${STOW_PKGS[*]}"
 
 # Omarchy's SSH agent asks for key passphrases graphically and publishes its
 # socket to the whole session; it takes effect at the next login. [F-SSH-AGENT]
-if ! systemctl --user -q is-enabled gcr-ssh-agent.socket 2>/dev/null; then
+if ! systemctl --user -q is-enabled gcr-ssh-agent.socket 2>/dev/null ||
+  [ ! -f "$HOME/.config/environment.d/90-gcr-ssh-agent.conf" ]; then
   omarchy-setup-security-ssh-agent
 fi
 # Runtime provisioning stays Omarchy-owned; agent configuration also runs headlessly. [D-PI-WEB]

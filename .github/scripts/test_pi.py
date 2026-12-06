@@ -26,7 +26,7 @@ class PiInstallTests(unittest.TestCase):
         (self.omarchy / "default/agents/pi").mkdir(parents=True)
         self.env = {
             k: v for k, v in os.environ.items()
-            if k not in {"PI_CODING_AGENT_DIR", "PI_BIN", "XDG_CONFIG_HOME"}
+            if k not in {"PI_CODING_AGENT_DIR", "PI_BIN"}
         }
         self.env.update(HOME=str(self.home), PATH=f"{self.bin}:{os.environ['PATH']}",
                         PYTHONPATH=str(REPO / '.github/scripts'), OMARCHY_PATH=str(self.omarchy))

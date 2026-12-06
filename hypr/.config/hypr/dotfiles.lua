@@ -79,41 +79,31 @@ o.window(
 
 -- Keep the personal HJKL mapping even where Quattro chose other actions.
 -- [D-HJKL-DECLINED]
--- Only unbind real Quattro conflicts before restoring the personal mapping.
--- SUPER+J/K/L were toggle-split/keybindings/layout, SUPER+SPACE was the root
--- menu, SUPER+SHIFT+S was Maps, SUPER+ALT+SPACE was the Apps menu, and SUPER+I
--- switches input language (a no-op with one layout and no input method).
--- Leave SUPER+E free; the workspace-layout toggle conflicts with our overrides.
--- [D-KEYBIND-OVERRIDES]
-for _, keys in ipairs({
-  "SUPER + J",
-  "SUPER + K",
-  "SUPER + L",
-  "SUPER + SPACE",
-  "SUPER + SHIFT + S",
-  "SUPER + ALT + SPACE",
-  "SUPER + I",
-}) do
-  hl.unbind(keys)
-end
+-- o.rebind clears whatever Omarchy binds on a chord first, so a stock bind can
+-- never fire alongside ours. Omarchy's actions displaced so far: SUPER+J/K/L
+-- toggle-split/keybindings/layout, SUPER+SPACE the root menu, SUPER+SHIFT+S
+-- Maps, and SUPER+I input language (a no-op with one layout and no input
+-- method). SUPER+ALT+SPACE (the Apps menu) stays free; leave SUPER+E free, as
+-- the workspace-layout toggle conflicts with our overrides. [D-KEYBIND-OVERRIDES]
+hl.unbind("SUPER + ALT + SPACE")
 
 -- Static menu routes use supported shell IPC directly, avoiding the menu
 -- wrapper and its jq subprocess per keypress. [D-KEYBIND-OVERRIDES]
-o.bind("SUPER + D", "Omarchy menu", [[omarchy-shell shell toggle omarchy.menu '{"menu":"root"}']])
-o.bind("SUPER + SPACE", "Apps menu", [[omarchy-shell shell toggle omarchy.menu '{"menu":"apps"}']])
-o.bind("SUPER + I", "Show keybindings", "omarchy-menu-keybindings")
+o.rebind("SUPER + D", "Omarchy menu", [[omarchy-shell shell toggle omarchy.menu '{"menu":"root"}']])
+o.rebind("SUPER + SPACE", "Apps menu", [[omarchy-shell shell toggle omarchy.menu '{"menu":"apps"}']])
+o.rebind("SUPER + I", "Show keybindings", "omarchy-menu-keybindings")
 
-o.bind("SUPER + H", "Focus on left window", hl.dsp.focus({ direction = "l" }))
-o.bind("SUPER + J", "Focus on below window", hl.dsp.focus({ direction = "d" }))
-o.bind("SUPER + K", "Focus on above window", hl.dsp.focus({ direction = "u" }))
-o.bind("SUPER + L", "Focus on right window", hl.dsp.focus({ direction = "r" }))
+o.rebind("SUPER + H", "Focus on left window", hl.dsp.focus({ direction = "l" }))
+o.rebind("SUPER + J", "Focus on below window", hl.dsp.focus({ direction = "d" }))
+o.rebind("SUPER + K", "Focus on above window", hl.dsp.focus({ direction = "u" }))
+o.rebind("SUPER + L", "Focus on right window", hl.dsp.focus({ direction = "r" }))
 
-o.bind("SUPER + SHIFT + H", "Swap window to the left", hl.dsp.window.swap({ direction = "l" }))
-o.bind("SUPER + SHIFT + J", "Swap window down", hl.dsp.window.swap({ direction = "d" }))
-o.bind("SUPER + SHIFT + K", "Swap window up", hl.dsp.window.swap({ direction = "u" }))
-o.bind("SUPER + SHIFT + L", "Swap window to the right", hl.dsp.window.swap({ direction = "r" }))
+o.rebind("SUPER + SHIFT + H", "Swap window to the left", hl.dsp.window.swap({ direction = "l" }))
+o.rebind("SUPER + SHIFT + J", "Swap window down", hl.dsp.window.swap({ direction = "d" }))
+o.rebind("SUPER + SHIFT + K", "Swap window up", hl.dsp.window.swap({ direction = "u" }))
+o.rebind("SUPER + SHIFT + L", "Swap window to the right", hl.dsp.window.swap({ direction = "r" }))
 
-o.bind(
+o.rebind(
   "SUPER + SHIFT + PERIOD",
   "Move workspace to next monitor",
   hl.dsp.workspace.move({ monitor = "+1" })
@@ -121,10 +111,10 @@ o.bind(
 
 -- Fallback while the keyboard's PRINT key emits no Linux input event.
 -- [D-SCREENSHOT-FALLBACK]
-o.bind("SUPER + SHIFT + S", "Screenshot", "omarchy-capture-screenshot")
+o.rebind("SUPER + SHIFT + S", "Screenshot", "omarchy-capture-screenshot")
 
 -- Kinesis Calc sends F14 (evdev 184; X keycode 192). [D-KINESIS-REMAP]
-o.bind(
+o.rebind(
   "code:192",
   "Clipboard history",
   "omarchy-shell shell toggle omarchy.clipboard"
