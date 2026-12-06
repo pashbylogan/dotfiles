@@ -20,11 +20,7 @@
       "id": "D-SCRIPTS-MINIMAL",
       "title": "One convergence script (install); updates and cleanup audits are explicit operator actions",
       "canonical": "decisions.html#D-SCRIPTS-MINIMAL",
-      "appears_in": [
-        "README.md",
-        "augmentation-approach.html",
-        "findings.html"
-      ],
+      "appears_in": ["README.md", "augmentation-approach.html"],
       "code_paths": ["install", "README.md"],
       "related": [
         "D-ENGINE",
@@ -639,15 +635,10 @@
     },
     {
       "id": "F-SSH-AGENT",
-      "title": "Omarchy ships ssh-agent.socket disabled and never exports SSH_AUTH_SOCK; overlay adds a guarded UWSM env.d export for Omarchy-launched apps and terminals (honors pre-existing SSH_AUTH_SOCK, skips when XDG_RUNTIME_DIR unset), pairs with a one-time `systemctl --user enable` per machine, uses `AddKeysToAgent yes` so the passphrase prompt is once per session, and is verified by `make verify`",
+      "title": "Omarchy's omarchy-setup-security-ssh-agent (gcr-ssh-agent with a session-wide SSH_AUTH_SOCK) replaces the overlay's ssh-agent.socket and UWSM export; install runs it when the gcr socket is not enabled, `AddKeysToAgent yes` stays for terminals and non-Omarchy hosts, and `make verify` checks the socket",
       "canonical": "findings.html#F-SSH-AGENT",
       "appears_in": ["README.md"],
-      "code_paths": [
-        "install",
-        "uwsm/.config/uwsm/env.d/dotfiles.sh",
-        "ssh/.ssh/config",
-        ".github/scripts/verify.sh"
-      ],
+      "code_paths": ["install", "ssh/.ssh/config", ".github/scripts/verify.sh"],
       "related": ["D-CARRY-SET", "D-SCRIPTS-MINIMAL"]
     },
     {

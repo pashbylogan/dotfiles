@@ -35,20 +35,11 @@ let SSH clients share the systemd agent without per-repository socket overrides.
    ```sh
    ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -C "your@email.com"
    ```
-4. **Enable the systemd ssh-agent socket** — Omarchy ships it disabled; this
-   overlay publishes its socket through UWSM for Omarchy-launched apps and
-   terminals, but the socket needs a one-time enable per machine.
-   [F-SSH-AGENT]
-   ```sh
-   systemctl --user enable --now ssh-agent.socket
-   systemctl --user is-enabled ssh-agent.socket
-   ```
-   If you're provisioning over SSH before logging in to the GUI seat
-   (headless first boot), `systemctl --user` will fail with
-   "Failed to connect to bus" until the user manager is lingering:
-   ```sh
-   loginctl enable-linger "$USER"
-   ```
+4. **SSH agent** — `./install` runs Omarchy's
+   `omarchy-setup-security-ssh-agent` (Setup → Security), which enables
+   `gcr-ssh-agent` for the whole session from the next login. The first use of
+   the key opens a passphrase dialog; leave "remember" unticked, because
+   Omarchy's default keyring has no password. [F-SSH-AGENT]
 5. **Add the public key to GitHub** at <https://github.com/settings/keys>:
    ```sh
    wl-copy < ~/.ssh/id_ed25519.pub   # or: cat ~/.ssh/id_ed25519.pub
@@ -67,14 +58,8 @@ let SSH clients share the systemd agent without per-repository socket overrides.
    cd ~/Projects/dotfiles
    ./install
    ```
-   The very first `git clone` runs before this repo's `~/.ssh/config`
-   (with `AddKeysToAgent yes`) is stowed, so ssh prompts for the passphrase
-   directly. Once `./install` finishes and you have logged into a new Omarchy
-   session (step 8), load the key into the agent so subsequent ssh use is
-   once-per-session:
-   ```sh
-   ssh-add ~/.ssh/id_ed25519
-   ```
+   The very first `git clone` runs before the agent is set up, so ssh prompts
+   for the passphrase directly.
    `./install` is idempotent — re-run after editing a fragment, after an
    Omarchy refresh, or to apply newly-added entries in either deny-list. It also
    selects Brave Origin and Ghostty through Quattro's supported install flows.
@@ -83,12 +68,10 @@ let SSH clients share the systemd agent without per-repository socket overrides.
    below), then re-run `./install` to create their Stow links. The shell and SSH
    overrides are picked up on their next invocation; `dotfiles_local.lua` is
    loaded on the next Hyprland reload.
-8. **Log out and back into Omarchy** so UWSM reads the stowed
-   `~/.config/uwsm/env.d/dotfiles.sh` fragment. Obsidian and terminals launched
-   from the Omarchy session then inherit the same `SSH_AUTH_SOCK`. Quick check:
+8. **Log out and back into Omarchy** so every app and terminal picks up the gcr
+   agent's `SSH_AUTH_SOCK`. Quick check:
    ```sh
-   printf '%s\n' "$SSH_AUTH_SOCK"   # expected: /run/user/<uid>/ssh-agent.socket
-   ssh-add -l || ssh-add ~/.ssh/id_ed25519
+   printf '%s\n' "$SSH_AUTH_SOCK"   # expected: /run/user/<uid>/gcr/ssh
    ```
 
 ### External services

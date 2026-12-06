@@ -10,7 +10,6 @@ SHFMT_VERSION      := 3.13.1
 # Force dialects for sourced fragments with no shebang so shfmt parses them the
 # same way their real loaders do.
 BASH_SHFMT_FLAGS   := -ln bash -i 2 -ci
-POSIX_SHFMT_FLAGS  := -ln posix -i 2 -ci
 
 # ── file sets ────────────────────────────────────────────────────────────────
 # Include sourced fragments explicitly because shell globs won't discover them.
@@ -19,8 +18,6 @@ BASH_FILES := install lib/style.sh $(wildcard bin/.local/bin/*) \
 	bash/.config/dotfiles/shell.local.sh.example \
 	agents/harnesses/claude/.claude/statusline-command.sh \
 	$(wildcard .github/scripts/*.sh)
-POSIX_FILES := $(wildcard uwsm/.config/uwsm/env.d/*.sh)
-SHELL_FILES := $(BASH_FILES) $(POSIX_FILES)
 PRETTIER_GLOBS := docs/*.html docs/registry.json
 DOCS_CHECK     := .github/scripts/check_docs.py
 # Pi's mutable JSON overlays share the jq gate. [D-PI-WEB]
@@ -47,9 +44,8 @@ help: ## Show this menu
 	@echo "Run 'make ci' before committing — it's exactly what GitHub Actions runs."
 
 ci: ## Run the full gate: shellcheck + shfmt + prettier + jq filter parse + docs integrity
-	shellcheck -x $(SHELL_FILES)
+	shellcheck -x $(BASH_FILES)
 	shfmt -d $(BASH_SHFMT_FLAGS) $(BASH_FILES)
-	shfmt -d $(POSIX_SHFMT_FLAGS) $(POSIX_FILES)
 	$(PRETTIER) --check $(PRETTIER_GLOBS)
 	@# Tool-owned JSON filters must parse and be no-ops on an empty object. The
 	@# bar layout is no longer one of them — `omarchy bar` converges it natively.
@@ -62,7 +58,6 @@ ci: ## Run the full gate: shellcheck + shfmt + prettier + jq filter parse + docs
 
 fmt: ## Auto-fix formatting in place (shfmt + prettier)
 	shfmt -w $(BASH_SHFMT_FLAGS) $(BASH_FILES)
-	shfmt -w $(POSIX_SHFMT_FLAGS) $(POSIX_FILES)
 	$(PRETTIER) --write $(PRETTIER_GLOBS)
 
 tools: ## Show required tools + how to install them on Omarchy

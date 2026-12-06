@@ -684,11 +684,11 @@
           <tr>
             <td><code>F-SSH-AGENT</code></td>
             <td>
-              Omarchy ships <code>ssh-agent.socket</code> disabled and never
-              exports <code>SSH_AUTH_SOCK</code>; overlay adds one UWSM
-              <code>env.d</code> export and pairs with a one-time
-              <code>systemctl --user enable</code>, plus
-              <code>AddKeysToAgent yes</code> for once-per-session passphrase
+              Omarchy's gcr SSH agent, set up by install through
+              <code>omarchy-setup-security-ssh-agent</code>, replaces the
+              overlay's socket and UWSM export;
+              <code>AddKeysToAgent yes</code> stays for terminals and
+              non-Omarchy hosts
             </td>
             <td><a href="findings.html#F-SSH-AGENT">findings</a></td>
             <td><code>D-CARRY-SET</code></td>

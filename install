@@ -317,17 +317,21 @@ fi
 # Stow only repo-owned namespaces; Omarchy-owned files get managed blocks. [D-DELTA-STORAGE]
 step "Stow"
 prestow_backup "$HOME/.ssh/config"
-# UWSM env.d is stowed because Omarchy-launched apps inherit that session env. [F-SSH-AGENT]
-prestow_backup "$HOME/.config/uwsm/env.d/dotfiles.sh"
 # Claude Code statusline is a pure user script (Claude never rewrites it), so it
 # stows; settings.json is tool-rewritten and rides a jq delta instead. [D-CLAUDE-CONFIG]
 prestow_backup "$HOME/.claude/statusline-command.sh"
 prestow_backup "$HOME/.config/hypr/dotfiles.lua"
 # A user-owned module shadows the packaged implementation, not its file. [D-GLOBAL-WORKSPACES]
 prestow_backup "$WORKSPACE_ADAPTER"
-STOW_PKGS=(bash ssh bin hypr tmux nvim uwsm omarchy human)
+STOW_PKGS=(bash ssh bin hypr tmux nvim omarchy human)
 stow -R -t "$HOME" --no-folding "${STOW_PKGS[@]}"
 success "stowed: ${STOW_PKGS[*]}"
+
+# Omarchy's SSH agent asks for key passphrases graphically and publishes its
+# socket to the whole session; it takes effect at the next login. [F-SSH-AGENT]
+if ! systemctl --user -q is-enabled gcr-ssh-agent.socket 2>/dev/null; then
+  omarchy-setup-security-ssh-agent
+fi
 # Runtime provisioning stays Omarchy-owned; agent configuration also runs headlessly. [D-PI-WEB]
 if ! have npm; then
   omarchy install dev-env node

@@ -726,49 +726,34 @@ hyprctl reload</code></pre>
         is a different pipe-allocation bug.
       </p>
       <h2 id="F-SSH-AGENT">
-        Omarchy ships ssh-agent dormant <code class="meta">F-SSH-AGENT</code>
+        Omarchy's gcr SSH agent replaces the overlay's
+        <code class="meta">F-SSH-AGENT</code>
       </h2>
       <p>
-        OpenSSH installs <code>ssh-agent.socket</code> as a systemd user unit at
-        <code>/usr/lib/systemd/user/ssh-agent.socket</code>, but the unit ships
-        <strong>disabled</strong> and Omarchy's shell init never exports
-        <code>SSH_AUTH_SOCK</code>. A fresh box that runs
-        <code>ssh-add</code> therefore gets "Could not open a connection to your
-        authentication agent." GUI apps launched through
-        <code>uwsm-app</code> have the same problem unless the socket is
-        published through UWSM's environment loading path; otherwise Obsidian
-        Git operations fall back to repeated askpass prompts. Two one-time costs
-        make the socket usable for the Omarchy desktop session: a per-machine
-        <code>systemctl --user enable --now ssh-agent.socket</code> (manual per
-        <a href="decisions.html#D-SCRIPTS-MINIMAL">D-SCRIPTS-MINIMAL</a>) plus a
-        guarded <code>SSH_AUTH_SOCK</code> export in the stowed
-        <code>~/.config/uwsm/env.d/dotfiles.sh</code> fragment. UWSM reads that
-        fragment when the graphical session starts, so Obsidian and
-        Omarchy-launched terminals pick it up on the next Omarchy login.
+        Omarchy now ships
+        <code>omarchy-setup-security-ssh-agent</code> (Setup → Security in the
+        menu). It enables <code>gcr-ssh-agent.socket</code> and writes
+        <code>SSH_AUTH_SOCK=$XDG_RUNTIME_DIR/gcr/ssh</code> to
+        <code>~/.config/environment.d/90-gcr-ssh-agent.conf</code>, so every app
+        and terminal in the session shares one agent after the next login. The
+        first use of a passphrase-protected key opens a graphical dialog. That
+        replaced the overlay's own setup: a hand-enabled
+        <code>ssh-agent.socket</code> plus a guarded UWSM
+        <code>env.d</code> export, which existed because Omarchy used to leave
+        the agent dormant. <code>./install</code> runs the Omarchy command when
+        the gcr socket is not enabled, and <code>make verify</code> checks it.
       </p>
       <p>
-        Socket activation means the agent process is <em>lazy-spawned</em> on
-        first connection to the socket, not at boot — so a fresh session starts
-        with no keys cached, and they stay uncached across reboots unless
-        something re-adds them. The matching <code>~/.ssh/config</code> delta
-        (<code>AddKeysToAgent yes</code> under <code>Host *</code>) reduces this
-        to one passphrase prompt per session without pulling in
-        <code>gnome-keyring</code>, <code>keychain</code>, or
-        <code>pam_ssh</code>. Omarchy's official docs are silent on SSH key
-        management, so this is an upstream-Arch convention bolted on as a small
-        delta rather than an Omarchy-blessed flow.
-      </p>
-      <p>
-        The <code>uwsm</code> export is guarded — it only fires when
-        <code>SSH_AUTH_SOCK</code> is unset <em>and</em>
-        <code>XDG_RUNTIME_DIR</code> is set. The first guard preserves a
-        pre-existing agent path (forwarded <code>ssh -A</code> sockets,
-        1Password's <code>~/.1password/agent.sock</code>,
-        <code>gcr-ssh-agent.socket</code> publishing
-        <code>$XDG_RUNTIME_DIR/gcr/ssh</code>, <code>gpg-agent</code> with SSH
-        emulation) instead of silently overriding it; the second makes the
-        fragment inert if UWSM ever evaluates it before the runtime directory is
-        available.
+        The dialog offers to remember the passphrase in the login keyring.
+        Omarchy's default keyring has no password, so a remembered passphrase is
+        stored unprotected; leave that unticked to keep one prompt per login.
+        <code>AddKeysToAgent yes</code> stays in <code>~/.ssh/config</code> for
+        terminal prompts and for hosts without Omarchy (see the
+        <a href="ubuntu-ssh-agent.md">Ubuntu SSH agent</a> notes). Machines that
+        used the old setup disable <code>ssh-agent.socket</code> once and unstow
+        <code>uwsm</code>. Verified against Omarchy <code>4.6.0-1</code>,
+        <code>/usr/share/omarchy/bin/omarchy-setup-security-ssh-agent</code>, on
+        5 December 2026.
       </p>
 
       <h2 id="F-TAILSCALE-DNS">

@@ -102,7 +102,6 @@ check_link "$HOME/.config/hypr/dotfiles.lua"
 check_link "$HOME/.config/default/hypr/monitor-workspaces.lua"
 check_link "$HOME/.config/dotfiles/nvim.lua"
 check_link "$HOME/.config/dotfiles/nvim-plugins.lua"
-check_link "$HOME/.config/uwsm/env.d/dotfiles.sh"
 check_link "$HOME/.ssh/config"
 check_link "$HOME/.config/tmux/local.conf"
 check_link "$HOME/.claude/statusline-command.sh"
@@ -359,12 +358,12 @@ check_mode() {
 check_mode "$HOME/.ssh" 700
 check_mode "$HOME/.ssh/config" 600
 [ ! -e "$HOME/.ssh/config.local" ] || check_mode "$HOME/.ssh/config.local" 600
-if state="$(systemctl --user is-enabled ssh-agent.socket 2>/dev/null)"; then
-  pass "ssh-agent.socket $state"
+if state="$(systemctl --user is-enabled gcr-ssh-agent.socket 2>/dev/null)"; then
+  pass "gcr-ssh-agent.socket $state"
 elif [ -z "${state:-}" ]; then
-  skip "ssh-agent.socket (systemd user manager not reachable)"
+  skip "gcr-ssh-agent.socket (systemd user manager not reachable)"
 else
-  miss "ssh-agent.socket $state"
+  miss "gcr-ssh-agent.socket $state — re-run ./install"
 fi
 check_tool() {
   local tool="$1" current
