@@ -261,8 +261,8 @@ if [ -f webapps.remove.txt ]; then
 fi
 unset REMOVE_WEBAPPS webapp
 
-# Quattro owns the lazy OpenCode launcher; seed only its mutable user config,
-# then assert the personal LSP delta. [D-OPENCODE-LSP][F-OPENCODE-LSP]
+# Omarchy owns the OpenCode package; seed only its mutable user config, then
+# assert the personal LSP delta. [D-OPENCODE-LSP][F-OPENCODE-LSP]
 OPENCODE_CONFIG="$HOME/.config/opencode/opencode.json"
 if [ ! -f "$OPENCODE_CONFIG" ]; then
   info "seeding OpenCode config from Omarchy default"
@@ -271,8 +271,8 @@ fi
 apply_jq_deltas "$OPENCODE_CONFIG" "$REPO/agents/harnesses/opencode/settings.jq" "OpenCode settings" || true
 unset OPENCODE_CONFIG
 
-# Prefer Omarchy's dev-env channel for uv/go so PATH ownership stays consistent.
-# [D-DEV-ENV][F-CLI][D-IDEMPOTENT]
+# uv is an Omarchy base package; Go stays on Omarchy's dev-env channel so PATH
+# ownership stays consistent. [D-DEV-ENV][F-CLI][D-IDEMPOTENT]
 ensure_dev_env_tool() {
   local tool="$1" kind="$2"
   if pacman -Qq "$tool" >/dev/null 2>&1; then
@@ -289,7 +289,6 @@ ensure_dev_env_tool() {
   fi
 }
 
-ensure_dev_env_tool uv python
 ensure_dev_env_tool go go
 
 # Skills are managed copies; only the disposable CLI environment stays local. [D-AGENT-SKILLS]
@@ -332,21 +331,9 @@ prestow_backup "$HOME/.config/uwsm/env.d/dotfiles.sh"
 # Claude Code statusline is a pure user script (Claude never rewrites it), so it
 # stows; settings.json is tool-rewritten and rides a jq delta instead. [D-CLAUDE-CONFIG]
 prestow_backup "$HOME/.claude/statusline-command.sh"
-# Preserve the working PDF fix when moving its static user file into Stow. [D-PI-WEB]
-prestow_backup "$HOME/.pi/agent/extensions/pi-web-access-pdf-compat.ts"
 prestow_backup "$HOME/.config/hypr/dotfiles.lua"
 # A user-owned module shadows the packaged implementation, not its file. [D-GLOBAL-WORKSPACES]
 prestow_backup "$WORKSPACE_ADAPTER"
-# Retire only our old Stow links; preserve independently edited plugin files.
-# Stock now handles monitor-local workspace blocks. [D-QUICKSHELL-DELTAS]
-for plugin_file in manifest.json Workspaces.qml; do
-  old_plugin="$HOME/.config/omarchy/plugins/pashbyl.workspaces/$plugin_file"
-  if [ -L "$old_plugin" ] &&
-    [ "$(readlink -m "$old_plugin")" = "$REPO/omarchy/.config/omarchy/plugins/pashbyl.workspaces/$plugin_file" ]; then
-    rm "$old_plugin"
-  fi
-done
-unset plugin_file old_plugin
 STOW_PKGS=(bash ssh bin hypr tmux nvim uwsm omarchy human)
 stow -R -t "$HOME" --no-folding "${STOW_PKGS[@]}"
 success "stowed: ${STOW_PKGS[*]}"
@@ -355,18 +342,16 @@ if ! have npm; then
   omarchy install dev-env node
   have npm || die "npm unavailable after Omarchy Node setup — check mise's PATH"
 fi
-# Agent static files use their own Stow directory; shared guidance is copied. [D-AGENT-SKILLS]
+# Agent static files use their own Stow directory; shared guidance is one copy at
+# ~/.agents/AGENTS.md that harness instruction files link to. [D-AGENT-SKILLS]
 python3 -B "$REPO/.github/scripts/agent_config.py" install
 
-# Stale user launchers survive package removal because pacman never owned them.
-# [D-PKG-REMOVE][D-TERM-GHOSTTY]
-rm -f "$HOME/.local/share/applications/typora.desktop"
-# Omarchy migration 1763558828 and omarchy-refresh-applications both write these
-# user-owned launchers, which pacman cannot remove with the package. Keep the
-# package guard — a launcher is legitimate while its terminal is installed.
-for stale_pkg in "${!STALE_TERMINAL_LAUNCHERS[@]}"; do
+# omarchy-refresh-applications writes these user-owned launchers, which pacman
+# cannot remove with the package. Keep the package guard — a launcher is
+# legitimate while its package is installed. [D-PKG-REMOVE][D-TERM-GHOSTTY]
+for stale_pkg in "${!STALE_LAUNCHERS[@]}"; do
   pacman -Qq "$stale_pkg" >/dev/null 2>&1 ||
-    rm -f "$HOME/.local/share/applications/${STALE_TERMINAL_LAUNCHERS[$stale_pkg]}"
+    rm -f "$HOME/.local/share/applications/${STALE_LAUNCHERS[$stale_pkg]}"
 done
 unset stale_pkg
 
@@ -492,7 +477,6 @@ unset STARSHIP_TOML
 if ! omarchy-shell shell ping >/dev/null 2>&1; then
   warn "omarchy-shell is not running — bar layout and plugins not converged; re-run ./install from a session"
 else
-  omarchy plugin disable pashbyl.workspaces >/dev/null 2>&1 || true
   # Unlike `put`, `move` also repairs a widget dragged into another section.
   if omarchy bar move omarchy.workspaces --section left --after omarchy.menu >/dev/null 2>&1; then
     success "Quickshell bar layout converged"
@@ -514,18 +498,12 @@ fi
 # warns + skips on a missing target (pre-first-run machine). [D-CLAUDE-CONFIG]
 mkdir -p "$CLAUDE_CONFIG_HOME"
 [ -f "$CLAUDE_SETTINGS_FILE" ] || printf '{}\n' >"$CLAUDE_SETTINGS_FILE"
-# settings.jq selects custom:omarchy, so the generated theme must exist first.
-# omarchy-theme-set runs this on every theme change; call it here for first
-# install and after a themes/ wipe. Without --activate it only writes the theme
-# file, leaving .theme to our jq delta. [D-CLAUDE-CONFIG]
+# Omarchy writes the Claude theme on every theme change but selects it only with
+# --activate, which fails when no theme state exists yet. [D-CLAUDE-CONFIG]
 if have omarchy-theme-set-claude; then
-  omarchy-theme-set-claude || warn "omarchy-theme-set-claude failed — Claude theme not refreshed"
+  omarchy-theme-set-claude --activate ||
+    warn "Claude theme not activated — run 'omarchy theme set <name>', then ./install"
 fi
-# It exits 0 without writing anything when the theme state was never generated,
-# and the delta pins .theme regardless — so a missing file is a dangling theme
-# reference, not a cosmetic gap.
-[ -f "$CLAUDE_THEME_FILE" ] ||
-  warn "missing ${CLAUDE_THEME_FILE/#$HOME/\~} — run 'omarchy theme set <name>' to generate it"
 # `|| true`: apply_jq_deltas returns 1 on "no change" under set -e; a real jq
 # error still dies inside the helper.
 apply_jq_deltas "$CLAUDE_SETTINGS_FILE" "$REPO/agents/harnesses/claude/settings.jq" "claude settings" || true

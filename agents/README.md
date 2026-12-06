@@ -38,7 +38,8 @@ Static scripts/extensions use **per-file Stow links** from `harnesses/`, with
 Omarchy installer; Pi's deltas are handled by the existing portable agent-config script. Neither mechanism owns whole agent directories. No auth,
 MCP credentials, machine endpoints, model-catalog state or session files are
 copied into dotfiles. Shared instructions and skills are **real managed copies**,
-so they remain readable without this checkout.
+so they remain readable without this checkout; harness instruction files are
+links to the one instruction copy.
 
 ## Install and verify
 
@@ -54,29 +55,35 @@ The main `./install` and `make verify` include the same operations on Omarchy.
 Headless/non-Omarchy hosts use the standalone targets; they do not run unrelated
 Omarchy setup or merge desktop-specific settings. Requirements: Linux, Python
 3.11+, GNU Stow, uv, Git and network access for initial tool installation. The Pi
-step additionally requires an existing Pi launcher, jq, and Node.js >=22.19/npm
-on PATH; it never installs a system runtime. Pi configuration is included in
-`make agent-config` / `make verify-agent-config`, not a separate command.
-`PI_CODING_AGENT_DIR` selects an alternative Pi
-root; `PI_BIN` optionally selects its launcher. Static Stow assets still target
-Pi's default root. Individual `agent-config`, `verify-agent-config`, `agent-skills`,
-and `verify-agent-skills` targets remain available.
+step additionally requires an existing Pi launcher, Git, jq, and Node.js
 
-Pi uses pinned pi-web-access 0.44.0 and Sol-pi's Pi 1.x compatibility commit.
-The existing agent-config script merges all three JSON deltas, migrates the old npm Sol-pi
-registration, and repairs cached vulnerable undici 8.x. It does not run a blanket
-`npm audit fix` or alter Pi itself. Action Fusion, local ObservationPack, and
-native Online Context Compact are on; Evidence-Preserving Reducer is off to
-prevent separate model calls containing diagnostic logs. Cookies, automatic
-hosted page-reader fallback, and hosted video analysis are off. Local observation
+> =22.19/npm on PATH; it never installs a system runtime. Pi configuration is included in
+> `make agent-config` / `make verify-agent-config`, not a separate command.
+> `PI_CODING_AGENT_DIR` selects an alternative Pi
+> root; `PI_BIN` optionally selects its launcher. Individual `agent-config`, `verify-agent-config`, `agent-skills`,
+> and `verify-agent-skills` targets remain available.
+
+Pi's web tools are Omarchy's own Pi package. Omarchy hosts link it themselves;
+hosts without Omarchy get the same `~/.pi/agent/extensions/omarchy` link to a
+shallow sparse checkout of the commit pinned under `[pi.omarchy]` in
+`sources.toml`, which `make check-agent-updates` reports on. Pi also uses Sol-pi's
+Pi 1.x compatibility commit. The agent-config script merges the settings and
+Sol-pi JSON deltas and removes retired `npm:sol-pi` / `npm:pi-web-access`
+registrations through `pi remove`. It does not alter Pi itself. Action Fusion,
+local ObservationPack, and native Online Context Compact are on;
+Evidence-Preserving Reducer is off to prevent separate model calls containing
+diagnostic logs. Local observation
 archives persist with session storage. Trusted project `sol-pi.json` overrides
 replace the user-wide profile; review them before trust. [D-PI-WEB]
 
-Shared instructions deploy to Pi's `~/.pi/agent/AGENTS.md`, Codex's
-`~/.codex/AGENTS.md`, Claude's `~/.claude/CLAUDE.md` and OpenCode's
-`~/.config/opencode/AGENTS.md`. Instruction files use copies rather than four
-separately authored variants. Existing differing instructions stop installation;
-review and save them before explicitly resolving the conflict.
+Shared instructions deploy as one copy at `~/.agents/AGENTS.md`, Omarchy 4.6's
+shared rules file. Pi's `~/.pi/agent/AGENTS.md`, Codex's `~/.codex/AGENTS.md`,
+Claude's `~/.claude/CLAUDE.md` and OpenCode's `~/.config/opencode/AGENTS.md` are
+symlinks to it — the layout `omarchy agent instructions` creates, so that command
+changes nothing, and headless hosts get the same layout. Edit
+`instructions/AGENTS.md` here, not the deployed copy. Existing differing
+instructions stop installation; review and save them before explicitly resolving
+the conflict. [D-AGENT-SKILLS]
 
 Skills deploy to:
 

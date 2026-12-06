@@ -11,13 +11,26 @@ import subprocess
 import tempfile
 
 from agent_skills import REPO, atomic_json, install_lock, real_parents
+from agent_sources import validate_sources
 
-INSTRUCTIONS = ('.pi/agent/AGENTS.md', '.codex/AGENTS.md',
-                '.claude/CLAUDE.md', '.config/opencode/AGENTS.md')
+# Omarchy 4.6's shared rules file; each harness entry point links to it, the
+# layout `omarchy agent instructions` creates, so that command finds nothing to do.
+CANONICAL = '.agents/AGENTS.md'
+LINKS = ('.pi/agent/AGENTS.md', '.codex/AGENTS.md',
+         '.claude/CLAUDE.md', '.config/opencode/AGENTS.md')
 STATIC = {
     '.claude/statusline-command.sh': 'claude/.claude/statusline-command.sh',
-    '.pi/agent/extensions/pi-web-access-pdf-compat.ts': 'pi/.pi/agent/extensions/pi-web-access-pdf-compat.ts',
 }
+# Retired with pi-web-access; only this repo's own (now dangling) link is removed.
+RETIRED_LINKS = {
+    '.pi/agent/extensions/pi-web-access-pdf-compat.ts':
+        'pi/.pi/agent/extensions/pi-web-access-pdf-compat.ts',
+}
+LEGACY_PACKAGES = re.compile(r'^npm:(sol-pi|pi-web-access)(@|$)')
+
+
+def source_of(package):
+    return package if isinstance(package, str) else package['source']
 
 
 class PiConfig:
@@ -29,14 +42,15 @@ class PiConfig:
         self.agent = Path(os.environ.get('PI_CODING_AGENT_DIR') or self.home / '.pi/agent')
         self.settings = self.agent / 'settings.json'
         self.filters = self.repo / 'agents/harnesses/pi'
-        xdg = os.environ.get('XDG_CONFIG_HOME')
-        web = Path(xdg) / 'pi/web-search.json' if xdg else self.agent / 'web-search.json'
-        if os.environ.get('PI_CODING_AGENT_DIR'):
-            web = self.agent / 'web-search.json'
-        elif not web.exists() and (self.home / '.pi/web-search.json').exists():
-            web = self.home / '.pi/web-search.json'
-        self.files = {self.settings: 'settings', web: 'web-search', self.agent / 'sol-pi.json': 'sol-pi'}
+        self.files = {self.settings: 'settings', self.agent / 'sol-pi.json': 'sol-pi'}
         self.env = {**os.environ, 'HOME': str(self.home)}
+        # Omarchy hosts link their own Pi package; elsewhere use its pinned source.
+        self.omarchy = Path(os.environ.get('OMARCHY_PATH') or '/usr/share/omarchy') / 'default/agents/pi'
+        self.link = self.agent / 'extensions/omarchy'
+        self.checkout = self.home / '.local/share/dotfiles/omarchy'
+
+    def pin(self):
+        return dict(validate_sources(self.repo))['pi/omarchy']
 
     def desired(self, value, delta):
         result = subprocess.run(
@@ -60,55 +74,80 @@ class PiConfig:
                 )):
                     raise ValueError(f'Invalid packages schema: {path}')
             result[path] = self.desired(value, delta)
+        if not self.omarchy.is_dir() and self.link.exists() and not self.link.is_symlink():
+            raise ValueError(f'Pi extension folder of your own wins over Omarchy\'s: {self.link}')
         return result
 
     def sources(self):
         return self.desired({}, 'settings')['packages']
 
     def installed(self, source):
-        if source.startswith('npm:'):
-            name, version = source[4:].rsplit('@', 1)
-            path = self.agent / 'npm/node_modules' / name / 'package.json'
-            if not path.is_file():
-                return False
-            package = json.loads(path.read_text())
-            return package.get('name') == name and package.get('version') == version
         if source.startswith('git:github.com/NVlabs/SoL-Pi@'):
             root = self.agent / 'git/github.com/NVlabs/SoL-Pi'
-            if not (root / 'src/sol-pi/index.ts').is_file():
-                return False
-            head = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'],
-                                  text=True, capture_output=True)
-            # Native npm hydration rewrites the lock; tracked source edits still fail.
-            status = subprocess.run(['git', '-C', str(root), 'status', '--porcelain',
-                                     '--untracked-files=no', '--', '.', ':(exclude)package-lock.json'],
-                                    text=True, capture_output=True)
-            return (head.returncode == status.returncode == 0 and
-                    head.stdout.strip() == source.rsplit('@', 1)[1] and not status.stdout.strip())
+            return (root / 'src/sol-pi/index.ts').is_file() and \
+                self.git_at(root, source.rsplit('@', 1)[1], ':(exclude)package-lock.json')
         raise ValueError(f'Unsupported owned Pi source: {source}')
 
-    def vulnerable_undici(self):
-        for path in (self.agent / 'npm/node_modules').rglob('undici/package.json'):
-            version = json.loads(path.read_text())['version']
-            match = re.fullmatch(r'(\d+)\.(\d+)\.(\d+)([-+].*)?', version)
-            if not match:
-                raise ValueError(f'Invalid undici version: {path}')
-            major, minor, patch = map(int, match.group(1, 2, 3))
-            if major == 8 and ((minor, patch) < (12, 2) or version.startswith('8.12.2-')):
-                return True
-        return False
+    @staticmethod
+    def git_at(root, commit, *exclude):
+        if not (root / '.git').exists():
+            return False
+        head = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'],
+                              text=True, capture_output=True)
+        if head.returncode or head.stdout.strip() != commit:
+            return False
+        # Native npm hydration rewrites Sol-pi's lock; tracked source edits still fail.
+        status = subprocess.run(['git', '-C', str(root), 'status', '--porcelain',
+                                 '--untracked-files=no', '--', '.', *exclude],
+                                text=True, capture_output=True)
+        return status.returncode == 0 and not status.stdout.strip()
+
+    def omarchy_current(self, pin):
+        target = (self.checkout / pin['subpath']).resolve()
+        return self.git_at(self.checkout, pin['commit']) and \
+            self.link.is_symlink() and self.link.resolve() == target
+
+    def omarchy_package(self):
+        """Link Omarchy's Pi package, from a pinned checkout without Omarchy. [D-PI-WEB]"""
+        if self.omarchy.is_dir():
+            # Omarchy links it only in migrations; restore a missing or dangling
+            # link, never a folder of the user's own.
+            if not self.link.exists():
+                self.link.parent.mkdir(parents=True, exist_ok=True)
+                self.link.unlink(missing_ok=True)
+                self.link.symlink_to(self.omarchy)
+            return
+        pin = self.pin()
+        if self.omarchy_current(pin):
+            return
+        if not self.git_at(self.checkout, pin['commit']):
+            if not (self.checkout / '.git').exists():
+                self.checkout.parent.mkdir(parents=True, exist_ok=True)
+                subprocess.run(['git', 'clone', '--depth', '1', '--filter=blob:none', '--no-checkout', '--sparse',
+                                pin['repository'], str(self.checkout)], env=self.env, check=True)
+                subprocess.run(['git', '-C', str(self.checkout), 'sparse-checkout', 'set', pin['subpath']],
+                               env=self.env, check=True)
+            subprocess.run(['git', '-C', str(self.checkout), 'fetch', '--depth', '1', '--filter=blob:none', 'origin',
+                            pin['commit']], env=self.env, check=True)
+            subprocess.run(['git', '-C', str(self.checkout), 'checkout', '--force', '--detach',
+                            pin['commit']], env=self.env, check=True)
+        self.link.parent.mkdir(parents=True, exist_ok=True)
+        self.link.unlink(missing_ok=True)
+        self.link.symlink_to(self.checkout / pin['subpath'])
 
     def install(self):
         # Preflight all inputs before any command or write. [D-IDEMPOTENT]
         plan = self.plan()
         pi = os.environ.get('PI_BIN') or 'pi'
-        for command in (pi, 'npm'):
+        for command in (pi, 'npm', 'git'):
             if not shutil.which(command):
                 raise ValueError(f'Pi configuration requires {command} on PATH')
         if self.settings.exists():
             packages = json.loads(self.settings.read_text()).get('packages') or []
-            if any(re.match(r'^npm:sol-pi(@|$)', p if isinstance(p, str) else p['source']) for p in packages):
-                subprocess.run([pi, 'remove', 'npm:sol-pi'], env=self.env, check=True)
+            legacy = [s for s in map(source_of, packages) if LEGACY_PACKAGES.match(s)]
+            for source in legacy:
+                subprocess.run([pi, 'remove', source], env=self.env, check=True)
+            if legacy:
                 plan = self.plan()
         for path, value in plan.items():
             if path.exists() and json.loads(path.read_text()) == value:
@@ -122,9 +161,7 @@ class PiConfig:
                 subprocess.run([pi, 'install', source], env=self.env, check=True)
                 if not self.installed(source):
                     raise ValueError(f'Pi did not install the requested package: {source}')
-        if self.vulnerable_undici():
-            subprocess.run(['npm', 'update', 'undici', '--prefix', str(self.agent / 'npm'),
-                            '--ignore-scripts', '--legacy-peer-deps'], env=self.env, check=True)
+        self.omarchy_package()
         self.verify()
 
     def verify(self):
@@ -135,9 +172,10 @@ class PiConfig:
         for source in self.sources():
             if not self.installed(source):
                 raise ValueError(f'Missing or wrong Pi package: {source}')
-        if self.vulnerable_undici():
-            raise ValueError('Vulnerable undici 8.x; re-run make agent-config')
-        print('Agent config: Pi packages and privacy-preserving settings verified')
+        linked = self.link.is_dir() if self.omarchy.is_dir() else self.omarchy_current(self.pin())
+        if not linked:
+            raise ValueError(f'Missing or stale Omarchy Pi package: {self.link}')
+        print('Agent config: Pi packages, Omarchy web tools and settings verified')
 
 
 class AgentConfig:
@@ -158,23 +196,37 @@ class AgentConfig:
             previous = previous['files']
         content = self.source.read_bytes()
         desired = hashlib.sha256(content).hexdigest()
-        for relative in INSTRUCTIONS:
+        # Any content this repo deployed before may be replaced, wherever it sits:
+        # Omarchy moves the first harness copy it finds into the canonical path.
+        owned = {desired, *previous.values()}
+        canonical = self.home / CANONICAL
+        real_parents(canonical, self.home)
+        if canonical.is_symlink() or (canonical.exists() and not canonical.is_file()):
+            raise ValueError(f'Expected a regular instruction file: {canonical}')
+        existing = canonical.read_bytes() if canonical.exists() else None
+        # Omarchy seeds a header-only comment when no rules exist yet.
+        if existing is not None and hashlib.sha256(existing).hexdigest() not in owned \
+                and not re.fullmatch(rb'\s*(<!--.*?-->)?\s*', existing, re.S):
+            raise ValueError(f'Local edits/unmanaged instructions: {canonical}; save and resolve first')
+        for relative in LINKS:
             dest = self.home / relative
             real_parents(dest, self.home)
-            if dest.is_symlink() or (dest.exists() and not dest.is_file()):
-                raise ValueError(f'Expected a regular instruction file: {dest}')
-            if dest.exists():
-                current = hashlib.sha256(dest.read_bytes()).hexdigest()
-                if current not in (desired, previous.get(relative)):
+            if dest.is_symlink():
+                if dest.resolve() != canonical.resolve():
+                    raise ValueError(f'Unmanaged instruction link: {dest}')
+            elif dest.exists():
+                if not dest.is_file():
+                    raise ValueError(f'Expected a regular instruction file: {dest}')
+                if hashlib.sha256(dest.read_bytes()).hexdigest() not in owned:
                     raise ValueError(f'Local edits/unmanaged instructions: {dest}; save and resolve first')
-        return content, desired
+        return content, desired, previous
 
     def stow_command(self):
         return ['stow', '--dir', str(self.harnesses), '--target', str(self.home),
-                '--no-folding', '-R', 'claude', 'pi']
+                '--no-folding', '-R', 'claude']
 
     def install(self):
-        content, desired = self.plan()
+        content, desired, _ = self.plan()
         self.pi.plan()
         for relative in STATIC:
             real_parents(self.home / relative, self.home)
@@ -195,21 +247,29 @@ class AgentConfig:
                 if not dest.exists() and not dest.is_symlink():
                     dest.symlink_to(target)
             raise
-        records = json.loads(self.state.read_text())['files'] if self.state.exists() else {}
-        for relative in INSTRUCTIONS:
+        canonical = self.home / CANONICAL
+        canonical.parent.mkdir(parents=True, exist_ok=True)
+        if not canonical.exists() or canonical.read_bytes() != content:
+            with tempfile.NamedTemporaryFile(dir=canonical.parent, delete=False) as stream:
+                tmp = Path(stream.name)
+                stream.write(content)
+            try:
+                tmp.chmod(0o644)
+                tmp.replace(canonical)
+            finally:
+                tmp.unlink(missing_ok=True)
+        atomic_json(self.state, {'version': 1, 'files': {CANONICAL: desired}})
+        for relative in LINKS:
             dest = self.home / relative
+            if dest.is_symlink() and dest.resolve() == canonical:
+                continue
             dest.parent.mkdir(parents=True, exist_ok=True)
-            if not dest.exists() or dest.read_bytes() != content:
-                with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as stream:
-                    tmp = Path(stream.name)
-                    stream.write(content)
-                try:
-                    tmp.chmod(0o644)
-                    tmp.replace(dest)
-                finally:
-                    tmp.unlink(missing_ok=True)
-            records[relative] = desired
-            atomic_json(self.state, {'version': 1, 'files': records})
+            dest.unlink(missing_ok=True)
+            dest.symlink_to(canonical)
+        for relative, source in RETIRED_LINKS.items():
+            dest = self.home / relative
+            if dest.is_symlink() and dest.resolve() == (self.harnesses / source).resolve():
+                dest.unlink()
         self.pi.install()
         self.verify_assets()
 
@@ -218,18 +278,20 @@ class AgentConfig:
         self.pi.verify()
 
     def verify_assets(self):
-        content, desired = self.plan()
-        records = json.loads(self.state.read_text())['files'] if self.state.exists() else {}
-        for relative in INSTRUCTIONS:
+        content, desired, records = self.plan()
+        canonical = self.home / CANONICAL
+        if not canonical.is_file() or canonical.read_bytes() != content or records.get(CANONICAL) != desired:
+            raise ValueError(f'Missing/stale shared instructions: {canonical}')
+        for relative in LINKS:
             dest = self.home / relative
-            if not dest.is_file() or dest.read_bytes() != content or records.get(relative) != desired:
-                raise ValueError(f'Missing/stale shared instructions: {dest}')
+            if not dest.is_symlink() or dest.resolve() != canonical:
+                raise ValueError(f'Missing/stale instruction link: {dest}')
         for relative, source in STATIC.items():
             dest = self.home / relative
             real_parents(dest, self.home)
             if not dest.is_symlink() or dest.resolve() != (self.harnesses / source).resolve():
                 raise ValueError(f'Missing/stale Stow asset: {dest}')
-        print('Agent config: shared instruction copies and per-file Stow assets verified')
+        print('Agent config: shared instructions, harness links and per-file Stow assets verified')
 
 
 def main():

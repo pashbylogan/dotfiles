@@ -43,3 +43,14 @@ repository = "https://github.com/unclebob/mutator.git"
 ref = "HEAD"
 commit = "a5a0cb803b66e0cdb8bf471b3b08af701d424a41"
 license = "0BSD"
+
+# Omarchy's Pi package (web_search, web_fetch, backdrop, footer) for hosts without
+# Omarchy; Omarchy hosts link their packaged copy. Pin the release tag whose
+# folder matches the installed Omarchy package; bump it after Omarchy upgrades.
+# [D-PI-WEB]
+[pi.omarchy]
+repository = "https://github.com/omacom/omarchy.git"
+ref = "refs/tags/v4.6.0^{}"
+commit = "1b37ae97a9c2f52ed8ad156182f6b6505175d10e"
+subpath = "default/agents/pi"
+license = "MIT"

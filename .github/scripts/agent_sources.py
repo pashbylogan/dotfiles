@@ -55,6 +55,10 @@ def validate_sources(repo=REPO):
         if not source.startswith(tool['repository']) or not source.endswith('#' + tool['commit']):
             raise ValueError(f'uv.lock differs from source manifest: {name}')
         resources.append((f'tool/{name}', tool))
+    for name, package in data.get('pi', {}).items():
+        if not package.get('subpath'):
+            raise ValueError(f'Pi package needs a subpath: {name}')
+        resources.append((f'pi/{name}', package))
     for name, source in resources:
         if not re.fullmatch(r'[0-9a-f]{40}', source.get('commit', '')):
             raise ValueError(f'Expected a full reviewed commit: {name}')

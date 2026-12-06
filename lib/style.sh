@@ -33,33 +33,31 @@ parse_list_file() {
   tr -d '\r' <"$1" | sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$' || true
 }
 
-# Stock Quattro web apps this overlay keeps: everything Quattro packages, minus
-# webapps.remove.txt. Deriving it leaves the deny-list as the only hand-maintained
-# half, so the two cannot contradict each other. Match both launcher forms Quattro
-# ships — `omarchy-launch-webapp <url>` and a dedicated `omarchy-webapp-handler-*`
-# — which is also what excludes the native launchers sharing that directory
-# (foot, imv, mpv, Docker, Disk Usage); foot especially, since it is deleted
-# elsewhere as a stale terminal launcher. Needs $REPO, so it is a function rather
-# than an array expanded at source time. [D-WEBAPP]
+# Stock web apps this overlay keeps: the ones the active region installs
+# (the list omarchy-refresh-applications copies), minus webapps.remove.txt.
+# Deriving it leaves the deny-list as the only hand-maintained half. Match both
+# launcher forms Omarchy ships — `omarchy-launch-webapp <url>` and a dedicated
+# `omarchy-webapp-handler-*` — which excludes native launchers such as foot.
+# Needs $REPO, so it is a function rather than an array. [D-WEBAPP]
 retained_webapps() {
-  local denied desktop name
+  local denied name desktop
   denied="$(parse_list_file "$REPO/webapps.remove.txt" 2>/dev/null || true)"
-  for desktop in "$OMARCHY_PATH"/applications/*.desktop; do
-    [ -e "$desktop" ] || continue
+  while IFS= read -r name; do
+    desktop="$OMARCHY_PATH/applications/$name.desktop"
+    [ -f "$desktop" ] || continue
     grep -qE '^Exec=omarchy-(launch-webapp|webapp-handler-)' "$desktop" || continue
-    name="${desktop##*/}"
-    name="${name%.desktop}"
     printf '%s\n' "$denied" | grep -qxF -- "$name" || printf '%s\n' "$name"
-  done
+  done < <(parse_list_file "$OMARCHY_PATH/default/regions/$(omarchy-region)/applications")
 }
 
-# Alternate-terminal launchers Quattro's application refresh recreates from its
-# packaged set, keyed by the pacman package that owns each. A launcher is stale
-# only once its package is gone, so install removes and verify.sh asserts under
-# the same condition, from one list. [D-TERM-GHOSTTY]
-declare -A STALE_TERMINAL_LAUNCHERS=(
-  [alacritty]=Alacritty.desktop
+# Native launchers Omarchy's application refresh recreates from the region list
+# even after their denied package is removed, keyed by the owning package. A
+# launcher is stale only once its package is gone, so install removes and
+# verify.sh asserts under the same condition, from one list.
+# [D-TERM-GHOSTTY][D-PKG-REMOVE]
+declare -A STALE_LAUNCHERS=(
   [foot]=foot.desktop
+  [herdr]=Herdr.desktop
 )
 
 # Omarchy's install root, defaulted the way its own env-bootstrap defaults it,

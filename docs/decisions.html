@@ -129,11 +129,10 @@
                 <li>
                   <code>make update</code> — the frequent, low-risk channel:
                   <code>omarchy update -y</code> (pacman + AUR + omarchy
-                  migrations and Omarchy-owned mise tools, including uv), then
-                  native mise cleanup and <code>make verify</code>. No separate
-                  uv self-update runs against the mise-managed install. Run in a
-                  terminal: Omarchy owns orphan review, and 4.0.5 still prompts
-                  for it despite <code>-y</code>. No separate repo preflight or
+                  migrations, including the agent and uv packages), then native
+                  mise cleanup and <code>make verify</code>. Run in a terminal:
+                  Omarchy owns orphan review, and 4.0.5 still prompts for it
+                  despite <code>-y</code>. No separate repo preflight or
                   package-removal policy. Non-zero Omarchy or cleanup exits are
                   warned, then the wrapper continues through the remaining
                   channel and read-only verification so independent drift is
@@ -203,15 +202,18 @@
           <tr id="D-DEV-ENV">
             <td><code class="meta">D-DEV-ENV</code> dev-env reconcile</td>
             <td>
-              <code>uv</code> and <code>go</code> are owned by Omarchy's
+              <code>go</code> is owned by Omarchy's
               <code>omarchy install dev-env &lt;kind&gt;</code> path, not by
-              pacman/AUR or hand-rolled installers. <code>./install</code>'s
+              pacman/AUR or hand-rolled installers. Since Omarchy 4.6,
+              <code>uv</code> is an <code>omarchy-base</code> package (migration
+              <code>1795441383.sh</code>), so the overlay no longer reconciles
+              it. <code>./install</code>'s
               <code>ensure_dev_env_tool</code> helper actively reconciles: if
               pacman owns the tool, <code>omarchy pkg drop</code> it (graceful
               on dep-conflict refusal); if not on PATH, install via
               <code>omarchy install dev-env</code>. No path pinning — omarchy
-              lands each tool wherever upstream defaults today (currently mise
-              shims for both uv and Go), and <code>command -v</code> finds it.
+              lands each tool wherever upstream defaults today (currently a mise
+              shim for Go), and <code>command -v</code> finds it.
             </td>
             <td>
               The user's rule:
@@ -224,87 +226,85 @@
               <strong>Latest-at-bootstrap caveat:</strong>
               <code>omarchy install dev-env</code> pulls latest at the time it
               runs (mise <code>@latest</code>), so a fresh bootstrap on
-              different days may yield different versions. Omarchy 4.5 declares
-              uv and Node in its system mise config with native lazy shims; its
-              main updater owns tool and agent upgrades. No uv self-update or
+              different days may yield different versions. Omarchy 4.6 declares
+              no mise tools; uv and the coding agents are packages that
+              <code>omarchy update</code> upgrades. No uv self-update or
               repo-owned agent wrapper is needed.
             </td>
           </tr>
           <tr id="D-PI-WEB">
+            <td><code class="meta">D-PI-WEB</code> Pi web tools and Sol-pi</td>
             <td>
-              <code class="meta">D-PI-WEB</code> Reproducible,
-              privacy-preserving Pi extensions
-            </td>
-            <td>
-              Keep Pi on Omarchy's mise launcher; headless hosts retain their
-              existing Pi installation. Extend the existing
+              Keep Pi on Omarchy's <code>pi-coding-agent</code> package;
+              headless hosts retain their existing Pi installation. Web search
+              and fetch come from Omarchy's own Pi package
+              (<code>default/agents/pi</code>: <code>web_search</code>,
+              <code>web_fetch</code>, backdrop, footer) on every host. Omarchy
+              hosts link their packaged copy into
+              <code>~/.pi/agent/extensions/omarchy</code> themselves. Hosts
+              without Omarchy get the same link to a shallow, sparse checkout of
+              that folder at the release commit pinned in
+              <code>agents/sources.toml</code> (<code>v4.6.0</code>, MIT), kept
+              under <code>~/.local/share/dotfiles/omarchy</code>; a folder of
+              the user's own at that path wins, as it does for Omarchy. Extend
+              the existing
               <code>.github/scripts/agent_config.py</code> install/verify flow,
               already used by <code>./install</code> and portable
-              <code>make agents</code>; no separate Pi command or setup script.
-              Merge the settings, web-search and Sol-pi jq deltas under
-              <code>agents/harnesses/pi/</code> into mutable JSON. Honor
-              <code>PI_CODING_AGENT_DIR</code> for settings/packages and the
-              extension's XDG/legacy web-config discovery. Static PDF
-              compatibility assets remain stowed at Pi's default root. Validate
-              inputs before mutation, preserve unrelated state, and normalize
-              owned packages to <code>npm:pi-web-access@0.44.0</code> and
+              <code>make agents</code>. Merge the settings and Sol-pi jq deltas
+              under <code>agents/harnesses/pi/</code> into mutable JSON, honor
+              <code>PI_CODING_AGENT_DIR</code>, validate inputs before mutation,
+              preserve unrelated state, and normalize the owned package to
               <code
                 >git:github.com/NVlabs/SoL-Pi@219568034fa54ed121ede80961655e33dfb9d0e3</code
-              >. Migrate the old npm Sol-pi registration before dropping its
-              declaration. Hydrate missing/wrong pins through Pi's CLI. Native
-              npm hydration can rewrite Sol-pi's lockfile; source changes still
-              fail verification. Refresh vulnerable cached undici 8.x within the
-              web extension's supported range (fixed floor 8.12.2), not a
-              blanket audit fix. Omarchy provisions Node when missing; portable
-              mode requires Pi, Git, jq, and Node &gt;=22.19/npm already on
-              PATH. Authentication, sessions, package caches, and Omarchy's
-              theme remain local. See
+              >. Retired <code>npm:sol-pi</code> and
+              <code>npm:pi-web-access</code> registrations are removed through
+              <code>pi remove</code>, and the old stowed PDF-compatibility link
+              is removed only when it points into this repo. Omarchy provisions
+              Node when missing; portable mode requires Pi, Git, jq, and Node
+              &gt;=22.19/npm already on PATH. Authentication, sessions, package
+              caches, and Omarchy's theme remain local. See
               <a href="findings.html#F-APP-CHANNELS">F-APP-CHANNELS</a>.
             </td>
             <td>
-              Default chats use <code>openai/gpt-6.1-sol</code>; search and page
-              answers use <code>gpt-6-luna</code> with the existing ChatGPT
-              login. OpenAI search falls back only to Exa; Exa is keyless when
-              no local Exa credential is configured. Fetch public pages
-              directly; automatic hosted readers (including Jina), browser
-              cookies, and hosted video analysis are disabled. Search queries
-              and explicitly requested page answers still reach their selected
-              provider. Images, local PDF extraction, GitHub content, source
-              checks, and stored-content retrieval remain enabled. PDFs have a
-              20 MB / 100-page bound; scanned PDFs need OCR or visual
-              inspection. <br /><br />
-              Enable Sol-pi Action Fusion, local ObservationPack and Online
-              Context Compact. Disable Evidence-Preserving Reducer: the pinned
-              revision delegates diagnostic logs to another model and has no
-              separate remote-off flag. Local observation archives persist under
-              session storage; native compaction uses Pi's existing model route.
-              Trusted project <code>.pi/sol-pi.json</code> replaces, rather than
-              merges, the global profile; review overrides before trusting them.
-              Restart Pi after configuration changes. <br /><br />
+              Omarchy 4.6 ships web tools for Pi, so the pinned
+              <code>pi-web-access</code> extension, its PDF initializer, its
+              web-search delta and undici patching were dropped (5 December
+              2026). On durin and in a no-Omarchy checkout, Omarchy's package
+              found pages through search, returned HTML as Markdown and
+              extracted PDF text with local <code>pdftotext</code> (installed on
+              durin and valinor). Search goes to Exa's keyless hosted endpoint,
+              which was already the old setup's only fallback, or to a backend
+              chosen with <code>SEARXNG_URL</code>, <code>TAVILY_API_KEY</code>,
+              <code>BRAVE_API_KEY</code> or <code>EXA_API_KEY</code>; pages are
+              fetched directly with no hosted reader. Not carried over:
+              ChatGPT-backed search answers, YouTube transcripts and the
+              model-written page-answer mode; GitHub issues and pull requests go
+              through <code>gh</code> instead. One package everywhere also
+              removes the tool-name collision Omarchy's
+              <code>web_search</code> caused with <code>pi-web-access</code>.
+              Bump the Omarchy pin when Omarchy upgrades;
+              <code>make check-agent-updates</code> confirms the tag still
+              resolves to the pinned commit. <br /><br />
+              Default chats use <code>openai/gpt-6.1-sol</code>. Enable Sol-pi
+              Action Fusion, local ObservationPack and Online Context Compact.
+              Disable Evidence-Preserving Reducer: the pinned revision delegates
+              diagnostic logs to another model and has no separate remote-off
+              flag. Local observation archives persist under session storage;
+              native compaction uses Pi's existing model route. Trusted project
+              <code>.pi/sol-pi.json</code> replaces, rather than merges, the
+              global profile; review overrides before trusting them. Restart Pi
+              after configuration changes. <br /><br />
               Pi 1.4.0 validation on durin (x86_64) and valinor (aarch64): type
-              checking and 253 upstream runtime tests pass, including real
-              AgentSession fusion, observation recall, and native
-              compaction/continuation with a deterministic local provider. Three
-              package-check assertions reject 1.4.0 solely because upstream
-              lists 0.84.2/1.0.4/1.3.0 as tested; public API checks pass with
-              that warning. Do not claim a fully passing upstream release gate,
-              live-model adoption, or measured savings. Native installed-Pi
-              smoke tests additionally verify fused command success/failure,
-              plan registration, observation projection and exact recall without
-              model traffic. Direct public-PDF fetching and local extraction
-              pass on both hosts with the compatibility initializer retained.
-              Both deployed runtime dependency trees audit clean; source-test
-              dev dependencies have separate advisories and are not deployed.
-              <br /><br />
-              Retain the PDF initializer: upstream's new explicit
-              <code>unpdf/pdfjs</code> import does not itself prove the bundled
-              loader issue fixed. It uses unpdf's supported
-              <code>definePDFJSModule</code> API without patching packages.
-              Read-only verification checks configuration fixed points, package
-              versions/commit and security floor without invoking Pi/npm.
-              Bootstrap tests cover idempotency, individual package repair,
-              config paths, privacy flags, preserved state, malformed inputs,
-              legacy migration, offline verification and install/update failure.
+              checking and 253 upstream Sol-pi runtime tests pass, including
+              real AgentSession fusion, observation recall, and native
+              compaction/continuation with a deterministic local provider. Do
+              not claim a fully passing upstream release gate, live-model
+              adoption, or measured savings. Read-only verification checks
+              configuration fixed points, the Sol-pi commit and the Omarchy
+              package link/checkout without invoking Pi/npm. Bootstrap tests
+              cover idempotency, package repair, config paths, the privacy flag,
+              preserved state, malformed inputs, legacy removal, both host
+              kinds, offline verification and install failure.
             </td>
           </tr>
           <tr id="D-AGENT-SKILLS">
@@ -318,8 +318,17 @@
               guidance distinct from user-wide instructions. Static harness
               scripts/extensions are per-file Stow packages under
               <code>agents/harnesses/</code>; mutable settings retain jq deltas,
-              and credentials/state stay local. Shared instructions and skills
-              use managed copies. A T3-only instruction section keeps ephemeral
+              and credentials/state stay local. Shared instructions are one
+              managed copy at Omarchy 4.6's <code>~/.agents/AGENTS.md</code>;
+              the Claude, Codex, Pi and OpenCode entry points
+              (<code>~/.claude/CLAUDE.md</code>,
+              <code>~/.codex/AGENTS.md</code>,
+              <code>~/.pi/agent/AGENTS.md</code>,
+              <code>~/.config/opencode/AGENTS.md</code>) are symlinks to it —
+              the layout <code>omarchy agent instructions</code> creates, so
+              that command and picking a default agent find nothing to change,
+              and headless hosts get the same layout without Omarchy. Skills use
+              managed copies. A T3-only instruction section keeps ephemeral
               non-project artifacts under <code>/tmp</code> and favors direct
               work, one coordinator, targeted evidence, actionable updates,
               resource-scoped locks and risk-sized review. It preserves explicit
@@ -342,8 +351,10 @@
               local Codex API confirmed duplicate discovery before obsolete
               managed Codex copies were archived. Retain OpenCode compatibility
               copies: v2.1.4's API did not confirm discovery, despite latest
-              documentation. Use ownership hashes to reject local edits, unknown
-              conflicts and symlinks; never prune unrelated resources. The
+              documentation. Use ownership hashes to reject local edits and
+              unknown conflicts; a previously deployed harness copy, a link to
+              the canonical file or Omarchy's header-only seed is adopted, any
+              other link is rejected. Never prune unrelated resources. The
               Python environment and executable links remain local, disposable
               state. The primary install/verify flows include this subset;
               standalone Make targets support headless hosts without Omarchy.
@@ -364,14 +375,18 @@
             </td>
             <td>
               A durable source of truth without checkout-dependent skill links.
-              Install preflights conflicts, syncs reviewed commit/dependency
-              pins, smoke-tests CLIs in disposable projects, and deploys skills
-              one at a time with resumable ownership records. Verification is
-              read-only and offline; it checks deployed copies and the recipe
-              receipt, not every package byte. <code>sources.toml</code> records
-              vendored versus local resources, repositories, commit pins,
-              licenses and vendored hashes. Offline checks enforce its agreement
-              with the executable recipe/lockfile.
+              On durin (Omarchy 4.6.0, 5 December 2026) Claude Code, Codex and
+              Pi each quoted the linked file's first heading in a one-shot
+              prompt, and OpenCode's debug log watched the resolved
+              <code>~/.agents/AGENTS.md</code>. Install preflights conflicts,
+              syncs reviewed commit/dependency pins, smoke-tests CLIs in
+              disposable projects, and deploys skills one at a time with
+              resumable ownership records. Verification is read-only and
+              offline; it checks deployed copies and the recipe receipt, not
+              every package byte. <code>sources.toml</code> records vendored
+              versus local resources, repositories, commit pins, licenses and
+              vendored hashes. Offline checks enforce its agreement with the
+              executable recipe/lockfile.
               <code>make check-agent-updates</code>
               performs bounded read-only upstream checks, never downloads or
               applies changes, and distinguishes network failures from updates.
@@ -462,11 +477,14 @@
                 </li>
                 <li>
                   Stale-launcher cleanup in <code>install</code> — explicit
-                  <code>rm -f</code> for known orphan
-                  <code>~/.local/share/applications/*.desktop</code> files whose
-                  underlying package is gone but the user-dir launcher remained
-                  (pacman <code>-Rns</code> only removes files the package
-                  installed, not user-state files copied there later).
+                  <code>rm -f</code> for orphan
+                  <code>~/.local/share/applications/*.desktop</code> files that
+                  Omarchy's application refresh recopies after their package is
+                  gone (pacman <code>-Rns</code> only removes files the package
+                  installed, not user-state files copied there later). The 4.6
+                  region list includes launchers for denied packages, so
+                  <code>lib/style.sh: STALE_LAUNCHERS</code> covers
+                  <code>foot.desktop</code> and <code>Herdr.desktop</code>.
                 </li>
                 <li>
                   <code>bin/.local/bin/pkg-residue</code> — read-only audit for
@@ -484,8 +502,11 @@
               A major upgrade can reinstall base packages and mark them
               explicit, so the deny-list is durable desired state rather than a
               one-time cleanup. <code>install</code> seeds a missing mutable
-              OpenCode config only to apply the user's LSP delta; Quattro still
-              owns the OpenCode binary through its native lazy mise shim.
+              OpenCode config only to apply the user's LSP delta; Omarchy owns
+              the OpenCode package. <strong>Prune rule:</strong> keep only names
+              <code>/usr/share/omarchy/install/omarchy-*.packages</code> still
+              installs; a package no base list or pending migration installs is
+              already absent and needs no entry (the 4.6 audit dropped eleven).
               <strong>Audit rule:</strong> before adding a name to
               <code>packages.remove.txt</code>, grep
               <code>/usr/share/omarchy/</code> for usage — Omarchy wires some
@@ -509,18 +530,25 @@
               >
               <code>webapps.remove.txt</code> lists unwanted stock launchers;
               <code>install</code> processes each present entry through
-              <code>omarchy webapp remove</code>. Discord and Zoom remain
-              packaged and refreshed by Quattro, while the separately installed
-              Tailscale launcher is retained because none appears in the
-              deny-list. Retained launchers are restored through
+              <code>omarchy webapp remove</code>. Discord, Zoom and Spotify
+              remain packaged and refreshed by Omarchy, while the separately
+              installed Tailscale launcher is retained because none appears in
+              the deny-list. Spotify replaces the native client, which 4.6's
+              <code>omarchy-launch-spotify</code> prefers only when installed.
+              ChatGPT is denied because the native ChatGPT (Codex) desktop app
+              ships a launcher with the same name; Netflix is unwanted. Retained
+              launchers are restored through
               <code>omarchy refresh applications</code> when missing or drifted
               — once for all of them, since the refresh recopies the whole
               packaged set — before removals are reapplied. The retained set is
               not hand-maintained: <code>lib/style.sh</code>'s
-              <code>retained_webapps</code> derives it as everything Quattro
-              packages minus <code>webapps.remove.txt</code>, so the deny-list
-              is the only list anyone edits and the two cannot contradict each
-              other. It matches both launcher forms Quattro ships (<code
+              <code>retained_webapps</code> derives it as the web apps in the
+              active region's launcher list
+              (<code>default/regions/$(omarchy-region)/applications</code>, the
+              list <code>omarchy-refresh-applications</code> copies since 4.6)
+              minus <code>webapps.remove.txt</code>, so the deny-list is the
+              only list anyone edits and the two cannot contradict each other.
+              It matches both launcher forms Quattro ships (<code
                 >omarchy-launch-webapp &lt;url&gt;</code
               >
               and a dedicated <code>omarchy-webapp-handler-*</code>), which is
@@ -532,16 +560,13 @@
             </td>
             <td>
               Quattro's broad Remove Preinstalled flow would also remove
-              retained packages, OmaCalc, TUI wrappers, and mise-backed agent
-              tools, including Pi. Omarchy 4.5's native lazy mise shims own
-              binary provisioning and updates; do not recreate the retired
-              <code>~/.local/bin</code> wrappers. Its application refresh can
-              recopy stock desktop files, so a small persistent delta is
-              required. Calling the supported remover preserves Quattro's
-              ownership of launcher and icon cleanup instead of restating or
-              editing packaged files — which is also why the retained-launcher
-              check compares against the packaged file instead of pinning an
-              upstream URL.
+              retained packages, OmaCalc, TUI wrappers, and packaged agent
+              tools, including Pi. Its application refresh can recopy stock
+              desktop files, so a small persistent delta is required. Calling
+              the supported remover preserves Quattro's ownership of launcher
+              and icon cleanup instead of restating or editing packaged files —
+              which is also why the retained-launcher check compares against the
+              packaged file instead of pinning an upstream URL.
             </td>
           </tr>
           <tr id="D-BROWSER-DEFAULT">
@@ -1143,13 +1168,19 @@
         <code>D-GLOBAL-WORKSPACES</code>: use one stateless, user-owned module
         at <code>hypr/.config/default/hypr/monitor-workspaces.lua</code> to
         shadow Omarchy's monitor-workspace manager through bootstrap's normal
-        module search order. Its four compatibility methods return native focus,
-        window-move and workspace-move dispatchers. Numbered bindings now mean
-        global IDs, not monitor-local slots. There are no event subscriptions,
-        saved blocks, renumbering, preload hooks or copied upstream files. Keep
-        current tiling bindings and unrelated Omarchy improvements intact;
-        next/previous and scrolling retain stock monitor-local semantics. Native
-        Hyprland, not this overlay, handles disconnected monitors.
+        module search order. Four of its compatibility methods return native
+        focus, window-move and workspace-move dispatchers. The fifth,
+        <code>identities()</code>, serves Omarchy 4.6's
+        <code>monitor-settings.lua</code>, which keys display-panel choices by
+        physical monitor: it maps each connector to the monitor's description
+        (else the connector), the same fallback
+        <code>omarchy-hyprland-monitor-identity</code> uses when no workspace
+        state file exists. Numbered bindings now mean global IDs, not
+        monitor-local slots. There are no event subscriptions, saved blocks,
+        renumbering, preload hooks or copied upstream files. Keep current tiling
+        bindings and unrelated Omarchy improvements intact; next/previous and
+        scrolling retain stock monitor-local semantics. Native Hyprland, not
+        this overlay, handles disconnected monitors.
       </p>
       <p>
         The stock bar is unchanged. Its block-of-ten interpretation is only
@@ -1172,8 +1203,10 @@
         </li>
         <li>
           After logout, back up and move aside
-          <code>~/.local/state/omarchy/monitor-workspaces</code> and
-          <code>~/.local/state/omarchy/monitor-workspaces-merged</code>, if
+          <code>~/.local/state/omarchy/monitors/workspaces</code> and
+          <code>~/.local/state/omarchy/monitors/workspaces-merged</code>
+          (Omarchy 4.5 kept them as
+          <code>~/.local/state/omarchy/monitor-workspaces{,-merged}</code>), if
           present, into a new dated directory under
           <code>~/.local/state/dotfiles/</code>. Keep the earlier
           <code>workspace-rollback-20261105-170918/</code> recovery archive
@@ -1199,11 +1232,13 @@
       <h3>Acceptance gates</h3>
       <p>
         <code>.github/scripts/test_global_workspaces.py</code> checks global
-        arguments, follow behavior, directional dispatchers, lack of state or
-        load-time dispatch, the first-deployment guard and isolated Stow. With
-        installed Omarchy and Hyprland, it also runs the actual keybindings-menu
-        Lua scanner and validates all 38 workspace-binding replay expressions
-        using <code>Hyprland --verify-config</code> in a private temporary
+        arguments, follow behavior, directional dispatchers, monitor identities,
+        lack of state or load-time dispatch, the first-deployment guard and
+        isolated Stow. With installed Omarchy and Hyprland, it also runs the
+        actual keybindings-menu Lua scanner, validates all 38 workspace-binding
+        replay expressions and loads <code>monitor-settings.lua</code> against a
+        saved display-panel choice using
+        <code>Hyprland --verify-config</code> in a private temporary
         home/runtime. These construct dispatchers without executing them.
         Missing Lua or installed desktop integration tools cause the
         corresponding tests to skip; CI is not live desktop proof.
@@ -1217,6 +1252,10 @@
           Click the bar on every monitor and replay workspace actions from the
           keybindings menu. Verify the focused global ID, not just the label.
           Exercise an ID above 10 if one exists; a mismatch blocks acceptance.
+        </li>
+        <li>
+          Change a monitor in the display panel, then reload and replug it;
+          <code>hyprctl configerrors</code> must stay clean.
         </li>
         <li>
           With disposable windows, test close-all's return to workspace 1. Never
@@ -1252,9 +1291,8 @@
               shape
             </td>
             <td>
-              Use stock <code>omarchy.workspaces</code>; retire the
-              <code>pashbyl.workspaces</code> clone and only remove its known
-              repo-owned symlinks, preserving independently edited files. Keep
+              Use stock <code>omarchy.workspaces</code>; the old
+              <code>pashbyl.workspaces</code> clone is retired. Keep
               <code>shell.toml</code> mutable and set nothing in it: pinning
               <code>bar.active</code> would override every theme's red with
               Quickshell's own <code>#a55555</code> fallback. Keep
@@ -1264,8 +1302,6 @@
               sources the same
               <code>omarchy-shell-config</code> normalize/commit helpers a
               hand-written jq filter used to reimplement.
-              <code>plugin disable pashbyl.workspaces</code> retires the clone
-              from the layout;
               <code
                 >bar move omarchy.workspaces --section left --after
                 omarchy.menu</code
@@ -1417,8 +1453,7 @@
                 ><code>install</code> installs Ghostty only when its package is
                 absent, selects it with <code>omarchy default terminal</code>
                 only when the default differs, and adds
-                <code>alacritty</code> and <code>foot</code> to
-                <code>packages.remove.txt</code>.</strong
+                <code>foot</code> to <code>packages.remove.txt</code>.</strong
               >
               The omarchy CLI is the whole mechanism: it installs the package,
               seeds <code>~/.config/ghostty</code> when missing, and rewrites
@@ -1430,13 +1465,13 @@
               guards make re-runs idempotent while still repairing either half
               of the state independently. The commands' notification tails are
               fail-open; a following read-only default assertion is the safety
-              gate. After the package drop, install also removes Omarchy
-              migration <code>1763558828</code>'s user-owned
-              <code>~/.local/share/applications/Alacritty.desktop</code> when it
-              exists. Quattro's application refresh also copies
-              <code>foot.desktop</code> independently of the package, so install
-              removes that user-level launcher too. Both live in
-              <code>lib/style.sh: STALE_TERMINAL_LAUNCHERS</code> as
+              gate. Omarchy's application refresh copies
+              <code>foot.desktop</code> from the region launcher list
+              independently of the package, so install removes that user-level
+              launcher after the package drop. (Since 4.6 it copies
+              <code>Alacritty.desktop</code> only while Alacritty is installed,
+              and 4.6 no longer installs Alacritty, so its entry is gone.) It
+              lives in <code>lib/style.sh: STALE_LAUNCHERS</code> as
               <code>package:launcher</code> pairs, so
               <code>install</code> removes and <code>verify.sh</code> asserts
               under the same package-absent guard — a launcher is legitimate
@@ -1588,17 +1623,15 @@
               Claude Code itself is themed the same Omarchy-native way as foot
               and tmux: <code>omarchy-theme-set</code> regenerates
               <code>~/.claude/themes/omarchy.json</code> on every theme change
-              via <code>omarchy-theme-set-claude</code>, and the overlay opts in
-              with <code>.theme = "custom:omarchy"</code>.
-              <code>install</code> seeds the file by calling that same helper
-              <em>without</em> <code>--activate</code> (which would write
-              <code>.theme</code> itself and fight the jq delta). Because the
-              helper exits 0 without writing anything when the theme state was
-              never generated, <code>install</code> warns and
-              <code>verify.sh</code> checks for the theme file — a pinned
-              <code>.theme</code> with no theme file is a dangling reference.
-              <code>settings.json</code> is instead applied as an idempotent
-              <strong>jq delta</strong> (<code
+              via <code>omarchy-theme-set-claude</code>.
+              <code>install</code> selects it through that same helper's
+              <code>--activate</code>, which writes
+              <code>.theme = "custom:omarchy"</code> itself, so the jq delta no
+              longer pins it. The helper fails when the theme state was never
+              generated; <code>install</code> warns and
+              <code>verify.sh</code> checks both the theme file and the
+              selection. <code>settings.json</code> is instead applied as an
+              idempotent <strong>jq delta</strong> (<code
                 >agents/harnesses/claude/settings.jq</code
               >
               + <code>apply_jq_deltas</code>) that <code>install</code> overlays
@@ -1737,15 +1770,17 @@
             <td><code>SUPER+I</code></td>
             <td>Show keybindings via <code>omarchy-menu-keybindings</code></td>
             <td>
-              No active or checked Omarchy app-default conflict.
+              Omarchy 4.6 binds it to input-language switching, a no-op with one
+              layout and no input method (re-audited 5 December 2026).
               <code>SUPER+K</code> previously showed keybindings, but
               <code>K</code> is needed for vim-directional focus.
               <code>SUPER+?</code> was rejected because full Omarchy app
               defaults use <code>SUPER+SHIFT+SLASH</code> for Passwords.
             </td>
             <td>
-              Bind the otherwise-free <code>SUPER+I</code> to keybindings help,
-              and unbind/reuse <code>SUPER+K</code> for focus up.
+              Unbind Omarchy's input switch, bind <code>SUPER+I</code> to
+              keybindings help, and unbind/reuse <code>SUPER+K</code> for focus
+              up. <code>SUPER+SHIFT+I</code> keeps Omarchy's switch.
             </td>
           </tr>
           <tr>
@@ -1962,24 +1997,14 @@
           pins.
         </li>
         <li>
+          Omarchy's Pi package at the
           <a
-            href="https://github.com/nicobailon/pi-web-access/blob/v0.44.0/CHANGELOG.md"
-            >pi-web-access 0.44.0 changelog</a
+            href="https://github.com/omacom/omarchy/tree/v4.6.0/default/agents/pi"
+            ><code>v4.6.0</code> tag</a
           >
-          documents redirect credential stripping and MCP dependency fixes; its
-          <a
-            href="https://github.com/nicobailon/pi-web-access/blob/v0.44.0/README.md"
-            >configuration reference</a
-          >
-          specifies ordered search/fetch routing and PDF engine choices.
-          <a href="https://github.com/unjs/unpdf#official-or-legacy-pdfjs-build"
-            >unpdf's module initializer</a
-          >
-          supports the local PDF compatibility fix. Undici's
-          <a href="https://github.com/advisories/GHSA-xjj6-f33q-929c"
-            >content-encoding denial-of-service advisory</a
-          >
-          establishes the 8.12.2 fixed floor.
+          (commit <code>1b37ae9</code>, MIT): its files hash identically to
+          installed Omarchy <code>4.6.0-1</code>'s
+          <code>/usr/share/omarchy/default/agents/pi</code>.
         </li>
         <li>
           Sol-pi's pinned
@@ -2009,7 +2034,30 @@
           personal clone only handled IDs 1–10.
           <code>/etc/mise/conf.d/omarchy-tools.toml</code> and migration
           <code>1791382872.sh</code> establish native lazy shims, including uv
-          and Pi, in place of the old agent wrappers.
+          and Pi, in place of the old agent wrappers; 4.6 replaced them with
+          pacman packages.
+        </li>
+        <li>
+          Installed Omarchy 4.6.0-1:
+          <code>/usr/share/omarchy/default/hypr/monitor-settings.lua</code>
+          calls <code>o.workspaces.identities()</code>, and
+          <code>/usr/share/omarchy/bin/omarchy-hyprland-monitor-identity</code>
+          falls back to the monitor description; workspace state moved to
+          <code>~/.local/state/omarchy/monitors/</code>.
+          <code>/usr/share/omarchy/bin/omarchy-refresh-applications</code>
+          copies <code>default/regions/&lt;region&gt;/applications</code>.
+          Migrations <code>1795318856.sh</code> and
+          <code>1795441383.sh</code> replace the mise agent tools and uv with
+          packages.
+          <code>/usr/share/omarchy/bin/omarchy-agent-instructions</code> links
+          harness instructions to <code>~/.agents/AGENTS.md</code>, and
+          <code>/usr/share/omarchy/bin/omarchy-agent-pi-defaults</code> links
+          Omarchy's Pi package into <code>~/.pi/agent/extensions/omarchy</code>
+          and lets a user folder of that name win;
+          <code>/usr/lib/pi-coding-agent/docs/packages.md</code> documents
+          local-directory packages.
+          <code>/usr/share/omarchy/bin/omarchy-launch-spotify</code> prefers a
+          native client and otherwise opens the web app.
         </li>
         <li>
           Installed Omarchy Quattro:

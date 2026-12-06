@@ -44,6 +44,18 @@ if python3 -B "$REPO/.github/scripts/agent_config.py" verify &&
 else
   miss "Agent configuration drifted — run make agents"
 fi
+# Hosts without Omarchy get its Pi package from a release-tag pin, which never
+# reports updates itself; Omarchy hosts notice the upgrade. [D-PI-WEB]
+PI_PIN=$(python3 -c 'import sys, tomllib
+print(tomllib.load(open(sys.argv[1], "rb"))["pi"]["omarchy"]["ref"].removeprefix("refs/tags/v").removesuffix("^{}"))' \
+  "$REPO/agents/sources.toml")
+OMARCHY_VERSION=$(omarchy version 2>/dev/null || true)
+if [ "$PI_PIN" = "${OMARCHY_VERSION%-*}" ]; then
+  pass "Omarchy Pi package pin matches Omarchy $PI_PIN"
+else
+  miss "Omarchy Pi package pin v$PI_PIN differs from Omarchy ${OMARCHY_VERSION:-unknown} — bump [pi.omarchy] in agents/sources.toml"
+fi
+unset PI_PIN OMARCHY_VERSION
 
 if [ ! -d "$OMARCHY_PATH" ]; then
   miss "Omarchy Quattro layout absent — upgrade before validating this branch"
@@ -94,8 +106,6 @@ check_link "$HOME/.config/uwsm/env.d/dotfiles.sh"
 check_link "$HOME/.ssh/config"
 check_link "$HOME/.config/tmux/local.conf"
 check_link "$HOME/.claude/statusline-command.sh"
-# The PDF fix is user-owned; Omarchy's theme extension remains separate. [D-PI-WEB]
-check_link "$HOME/.pi/agent/extensions/pi-web-access-pdf-compat.ts"
 check_link "$HOME/.config/omarchy/backgrounds/tokyo-night/humpback.jpg"
 
 # The hypr.* namespace is purged by Quattro on reload; dotfiles.* is not.
@@ -120,6 +130,23 @@ if grep -qF 'opacity = "0.86 0.78"' "$HYPR_MODULE" 2>/dev/null &&
 else
   miss "Hyprland personal behavior is incomplete — restore/re-stow the module"
 fi
+# Repo greps cannot see Omarchy claiming one of our chords later; only the live
+# bind table shows both actions firing. [D-KEYBIND-OVERRIDES]
+if have hyprctl && HYPR_BINDS=$(hyprctl -j binds 2>/dev/null); then
+  mapfile -t HYPR_COLLISIONS < <(grep -oP 'o\.bind\("[^"]+", "\K[^"]+' "$HYPR_MODULE" |
+    jq -Rn --argjson binds "$HYPR_BINDS" -r '[inputs] as $mine | $binds
+      | map(select(.key != "")) | group_by([.modmask, .key, .submap, .release])
+      | map(select(length > 1 and any(.[]; .description as $d | $mine | index($d))))
+      | .[] | "\(.[0].key): " + (map(.description) | join(" / "))')
+  if [ "${#HYPR_COLLISIONS[@]}" -eq 0 ]; then
+    pass "no live Hyprland bind collides with an overlay bind"
+  else
+    for collision in "${HYPR_COLLISIONS[@]}"; do
+      miss "live Hyprland bind collision — unbind Omarchy's first: $collision"
+    done
+  fi
+fi
+unset HYPR_BINDS HYPR_COLLISIONS collision
 # Typo-catcher only: luac is Lua 5.5 while nvim runs LuaJIT (5.1), so this
 # parses syntax but cannot prove LuaJIT compatibility. [D-NVIM-KEYMAPS]
 check_lua_parse() {
@@ -219,11 +246,10 @@ elif jq -e '
   | (.bar.layout.left | map(.id) | index("omarchy.menu")) as $menu
   | (.bar.layout.left | map(.id) | index("omarchy.workspaces")) as $ws
   | (($all | map(select(.id == "omarchy.workspaces")) | length) == 1)
-    and (($all | map(select(.id == "pashbyl.workspaces")) | length) == 0)
     and ($ws != null)
     and ($menu == null or $ws == ($menu + 1))
 ' "$SHELL_JSON" >/dev/null 2>&1; then
-  pass "stock monitor-aware workspaces placed after the menu; old clone absent"
+  pass "stock workspaces widget placed after the menu"
 else
   miss "Quickshell bar layout drifted — re-run ./install"
 fi
@@ -233,11 +259,6 @@ if [ -d "$HOME/.config/omarchy/plugins/omarchy-wireless-display/.git" ]; then
   pass "wireless display plugin is an Omarchy-managed checkout"
 else
   miss "wireless display plugin missing — re-run ./install from a session"
-fi
-if pkg_installed doubletake-alchemy-bin; then
-  pass "AirPlay backend (doubletake-alchemy-bin) installed"
-else
-  miss "doubletake-alchemy-bin missing — re-run ./install"
 fi
 if have omarchy-shell && omarchy-shell shell ping >/dev/null 2>&1; then
   pass "Quickshell IPC responds"
@@ -260,38 +281,17 @@ fi
 # Guard on the package exactly as install does: while the terminal is installed
 # its launcher is legitimate, and flagging it would report drift ./install
 # cannot reconcile. [D-TERM-GHOSTTY]
-for stale_pkg in "${!STALE_TERMINAL_LAUNCHERS[@]}"; do
-  stale_file="${STALE_TERMINAL_LAUNCHERS[$stale_pkg]}"
+for stale_pkg in "${!STALE_LAUNCHERS[@]}"; do
+  stale_file="${STALE_LAUNCHERS[$stale_pkg]}"
   if pkg_installed "$stale_pkg"; then
     skip "stale $stale_file check ($stale_pkg still installed)"
   elif [ -e "$HOME/.local/share/applications/$stale_file" ]; then
-    miss "stale terminal launcher remains: $stale_file — re-run ./install"
+    miss "stale launcher remains: $stale_file — re-run ./install"
   else
-    pass "stale terminal launcher absent: $stale_file"
+    pass "stale launcher absent: $stale_file"
   fi
 done
 unset stale_pkg stale_file
-
-# Native lazy shims replace retired wrappers; `mise activate` can put installed
-# binaries ahead of shims. Never launch agents to check them. [F-APP-CHANNELS][D-CLAUDE-CONFIG][D-OPENCODE-LSP]
-if have mise; then
-  pass "mise is available for Omarchy's lazy tools"
-else
-  miss "mise missing — Omarchy lazy tools cannot install/update"
-fi
-for agent in codex claude crush agy copilot opencode pi omp grok; do
-  agent_shim="$HOME/.local/share/mise/shims/$agent"
-  agent_path="$(command -v "$agent" || true)"
-  if [ -x "$agent_shim" ] && {
-    [ "$agent_path" -ef "$agent_shim" ] ||
-      [[ $agent_path == "$HOME/.local/share/mise/installs/"* ]]
-  }; then
-    pass "$agent uses native mise provisioning"
-  else
-    miss "$agent mise shim missing or shadowed — check PATH and run 'mise reshim'"
-  fi
-done
-unset agent agent_shim agent_path
 
 check_jq_fixed_point() {
   local label="$1" target="$2" filter="$3" expected actual
@@ -307,7 +307,7 @@ check_jq_fixed_point() {
     miss "$label overlay drifted — re-run ./install"
   fi
 }
-# OpenCode's global LSP delta remains tool-owned mutable state. [F-OPENCODE-LSP]
+# OpenCode's global LSP delta remains tool-owned mutable state. [D-OPENCODE-LSP][F-OPENCODE-LSP]
 check_jq_fixed_point "Claude" "$CLAUDE_SETTINGS_FILE" "$REPO/agents/harnesses/claude/settings.jq"
 check_jq_fixed_point "OpenCode" "$HOME/.config/opencode/opencode.json" "$REPO/agents/harnesses/opencode/settings.jq"
 if grep -qxF "$CODEX_FALLBACK" "$CODEX_CONFIG" 2>/dev/null; then
@@ -316,12 +316,13 @@ else
   miss "Codex CLAUDE.md fallback missing — re-run ./install"
 fi
 
-# settings.jq pins .theme to custom:omarchy, so the Quattro-generated theme file
-# must exist or Claude Code resolves a dangling reference. [D-CLAUDE-CONFIG]
-if [ -f "$CLAUDE_THEME_FILE" ]; then
-  pass "Claude Code Omarchy theme present"
+# omarchy-theme-set-claude --activate owns both halves of the Claude theme.
+# [D-CLAUDE-CONFIG]
+if [ -f "$CLAUDE_THEME_FILE" ] &&
+  [ "$(jq -r '.theme // empty' "$CLAUDE_SETTINGS_FILE" 2>/dev/null)" = custom:omarchy ]; then
+  pass "Claude Code uses the Omarchy theme"
 else
-  miss "$(pretty "$CLAUDE_THEME_FILE") missing — .theme pins custom:omarchy"
+  miss "Claude Code Omarchy theme not active — re-run ./install"
 fi
 
 # These seams live inside the omarchy-nvim seed, which ./install cannot create
@@ -378,7 +379,6 @@ check_tool() {
     miss "$tool not on PATH"
   fi
 }
-check_tool uv
 check_tool go
 
 # AI-specific flows select T3 Code's Omarchy theme.
@@ -432,6 +432,16 @@ else
   miss "starship venv reference missing"
 fi
 unset STARSHIP_TOML
+
+# Both manifests are desired present state (the AirPlay backend rides
+# packages.aur.txt). [D-PKG-REMOVE][D-WIRELESS-DISPLAY]
+while IFS= read -r wanted; do
+  pkg_installed "$wanted" || miss "manifest package missing: $wanted — re-run ./install"
+done < <(
+  parse_list_file "$REPO/packages.txt"
+  parse_list_file "$REPO/packages.aur.txt"
+)
+unset wanted
 
 # Every deny-list entry is desired absent state; pkg drop may refuse a real
 # reverse dependency, which this makes visible rather than hiding. [D-PKG-REMOVE]

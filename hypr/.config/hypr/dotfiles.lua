@@ -54,7 +54,8 @@ o.window("(Alacritty|com.mitchellh.ghostty|kitty|foot)", { workspace = "1" })
 o.window("brave-origin", { workspace = "2" })
 o.window("(Slack|slack|obsidian)", { workspace = "3" })
 o.window("jetbrains-idea", { workspace = "5" })
-o.window("(Spotify|spotify)", { workspace = "10" })
+-- Spotify is the stock web app; its Brave --app window class carries the host.
+o.window("^.+-open\\.spotify\\.com__.*$", { workspace = "10" })
 -- Playwright's bundled Chromium is the only chromium-browser here (Brave is the
 -- real browser); silent keeps a --headed run from dragging focus off workspace.
 o.window("chromium-browser", { workspace = "9 silent" })
@@ -80,7 +81,8 @@ o.window(
 -- [D-HJKL-DECLINED]
 -- Only unbind real Quattro conflicts before restoring the personal mapping.
 -- SUPER+J/K/L were toggle-split/keybindings/layout, SUPER+SPACE was the root
--- menu, SUPER+SHIFT+S was Maps, and SUPER+ALT+SPACE was the Apps menu.
+-- menu, SUPER+SHIFT+S was Maps, SUPER+ALT+SPACE was the Apps menu, and SUPER+I
+-- switches input language (a no-op with one layout and no input method).
 -- Leave SUPER+E free; the workspace-layout toggle conflicts with our overrides.
 -- [D-KEYBIND-OVERRIDES]
 for _, keys in ipairs({
@@ -90,6 +92,7 @@ for _, keys in ipairs({
   "SUPER + SPACE",
   "SUPER + SHIFT + S",
   "SUPER + ALT + SPACE",
+  "SUPER + I",
 }) do
   hl.unbind(keys)
 end

@@ -109,15 +109,14 @@ Each ends in an interactive auth flow.
 11. **ChatGPT and T3 Code** — open each desktop app and complete its
     account/provider setup. `./install` uses Omarchy menu → Install → AI →
     ChatGPT / T3 Code. T3 Code receives and selects the current Omarchy theme.
-    Hermes runs on Saruman; the local desktop is denied in `packages.remove.txt`.
+    Hermes runs on Saruman; the local desktop is not installed.
     Its browser workspace is deferred until an official Docker release includes
     it; the existing dashboard is not that workspace. [F-APP-CHANNELS]
-12. **Spotify** — sign in to your account. Installed from Quattro's supported
-    sync-repo package by `./install`, pinned to workspace 10.
+12. **Spotify** — sign in to your account. Omarchy's stock Spotify web app
+    (Super+Shift+M), pinned to workspace 10. [F-APP-CHANNELS]
 
 13. **Pi** — run `pi`, then `/login openai` → **Sign in with ChatGPT**.
-    The overlay installs the pinned web-access extension and configures it;
-    OAuth credentials and plan authorization remain a one-time step per machine.
+    Web search and fetch come from Omarchy's own Pi tools; OAuth credentials and plan authorization remain a one-time step per machine.
     Start a fresh Pi session after installation. [D-PI-WEB]
 
 ### Work-specific (optional)
@@ -136,33 +135,31 @@ Copy each `.example` to the listed gitignored path inside this checkout and fill
 in secrets/host values. Re-run `./install` to link the real files into `~`.
 [D-SECRETS-LOCAL]
 
-| Copy this                                       | To this gitignored path                         | For                                  |
-| ---                                             | ---                                             | ---                                  |
-| `bash/.config/dotfiles/shell.local.sh.example`  | `bash/.config/dotfiles/shell.local.sh`          | secrets, project IDs, device serials |
-| `ssh/.ssh/config.local.example`                 | `ssh/.ssh/config.local`                         | machine-specific ssh hosts           |
+| Copy this                                      | To this gitignored path                | For                                             |
+| ---------------------------------------------- | -------------------------------------- | ----------------------------------------------- |
+| `bash/.config/dotfiles/shell.local.sh.example` | `bash/.config/dotfiles/shell.local.sh` | secrets, project IDs, device serials            |
+| `ssh/.ssh/config.local.example`                | `ssh/.ssh/config.local`                | machine-specific ssh hosts                      |
 | `hypr/.config/hypr/dotfiles_local.lua.example` | `hypr/.config/hypr/dotfiles_local.lua` | device-specific Hyprland Lua (e.g. mouse accel) |
 
 ## Daily use
 
 ### Pi coding agent
 
-`./install` uses Pi's Omarchy-owned native lazy mise shim on PATH to provision the pinned
-`pi-web-access@0.44.0` extension and a commit-pinned Sol-pi revision when missing
-or incorrect, downloading Pi on a fresh machine. Quattro's updater owns subsequent mise-backed agent
-updates. Pi uses the shared repo-root `AGENTS.md` guidance.
+`./install` uses Omarchy's `pi-coding-agent` package and provisions a
+commit-pinned Sol-pi revision when missing or incorrect. Web search and fetch
+are Omarchy's own Pi tools (`web_search`, `web_fetch`), which Omarchy links into
+`~/.pi/agent/extensions/omarchy`. `omarchy update` owns Pi updates. Pi reads the
+shared `~/.agents/AGENTS.md` guidance.
 [F-APP-CHANNELS]
 
 To select Pi for Omarchy's agent shortcut, use Omarchy menu → Setup → Defaults
 → Agent → Pi. Authentication and session state stay local to the machine.
 
-The `agents/harnesses/pi/` overlay sets the default model to `openai/gpt-6.1-sol` and uses
-`gpt-6-luna` for web search and page answers through your ChatGPT login. Search
-falls back to keyless Exa. Page fetching is direct HTTP only: automatic hosted
-fallbacks (including Jina) are disabled. Images, PDFs, GitHub content, source
-checks, and stored-content retrieval are enabled. PDF extraction stays local,
-with a stowed compatibility extension for Pi's bundled runtime. Browser-cookie
-access and hosted video analysis stay off. Search queries and explicit page-answer
-requests still go to their selected providers. [D-PI-WEB]
+The `agents/harnesses/pi/` overlay sets the default model to `openai/gpt-6.1-sol`.
+Omarchy's `web_search` uses keyless Exa unless `SEARXNG_URL`, `TAVILY_API_KEY`,
+`BRAVE_API_KEY` or `EXA_API_KEY` selects another backend; `web_fetch` fetches
+pages directly and returns Markdown, images, and PDF text via local `pdftotext`.
+For GitHub issues and pull requests, Pi uses `gh`. [D-PI-WEB]
 
 Sol-pi is pinned to upstream commit `219568034fa54ed121ede80961655e33dfb9d0e3`
 (the Pi 1.x compatibility revision). Action Fusion, local ObservationPack, and
@@ -173,12 +170,12 @@ existing Pi model route. Trusted project `.pi/sol-pi.json` replaces the user-wid
 profile, so inspect overrides before trusting a project. Restart Pi after config
 changes.
 
-`./install` merges settings without tracking credentials/session state, installs
-Node through Omarchy if npm is missing, and stows the PDF fix. Pi's package and
-configuration setup is part of the existing `make agents` / `make agent-config`
-flow; portable hosts require Pi, Git, jq, and Node.js >=22.19/npm already on PATH.
-Both paths repair vulnerable cached undici 8.x within the extension's supported
-dependency range. `make verify-agents` and `make verify` inspect files without
+`./install` merges settings without tracking credentials/session state and
+installs Node through Omarchy if npm is missing. Pi's package and configuration
+setup is part of the existing `make agents` / `make agent-config` flow; portable
+hosts require Pi, Git, jq, and Node.js >=22.19/npm already on PATH, and get
+Omarchy's Pi tools from a sparse checkout pinned in `agents/sources.toml`.
+`make verify-agents` and `make verify` inspect files without
 launching Pi or contacting providers.
 Implementation details and compatibility findings are documented in
 [the Pi decision](docs/decisions.html#D-PI-WEB).
@@ -193,8 +190,10 @@ to another hosted reader.
 
 `agents/` owns shared user instructions, portable skills, reviewed source pins,
 and harness-specific static assets/settings deltas. Static scripts/extensions
-use per-file Stow links from `agents/harnesses/`; shared instructions and skills
-use managed **copies**, while mutable settings keep narrow jq merges. Portable
+use per-file Stow links from `agents/harnesses/`; shared instructions are one
+managed **copy** at `~/.agents/AGENTS.md` that each harness links to (Omarchy's
+`omarchy agent instructions` layout), skills are managed copies, and mutable
+settings keep narrow jq merges. [D-AGENT-SKILLS] Portable
 `make agents` also converges Pi's packages and privacy-preserving settings; Pi,
 Git, jq, and Node.js >=22.19/npm must already be on PATH. Auth and
 runtime state are never imported. Local edits or unknown conflicts stop deployment;
@@ -231,8 +230,8 @@ changes. `make verify` checks the executable and launcher, not the retired
 `t3code-bin` package. [F-APP-CHANNELS]
 
 Use the native `t3` CLI or launch T3 Code from the Apps menu. Add projects and
-connect your providers in the app; Omarchy's native lazy mise shims remain
-the agent CLI installation path. T3 Code's `~/.t3/` state and existing
+connect your providers in the app; Omarchy's agent packages remain the agent
+CLI installation path. T3 Code's `~/.t3/` state and existing
 `~/.config/t3code-v2/` profile stay machine-local, including accounts,
 provider settings, project registrations, sessions, and worktrees. The profile
 and app-generated URL-handler launcher are not obsolete package leftovers. This repo's
@@ -240,16 +239,16 @@ and app-generated URL-handler launcher are not obsolete package leftovers. This 
 
 ### Operations
 
-| Command                | What it does                                                 |
-| ---                    | ---                                                          |
-| `./install`            | Re-converge the overlay                                      |
-| `make ci`              | Lint + format check + docs integrity (run before committing) |
-| `make fmt`             | Auto-fix formatting (shfmt + prettier)                       |
-| `make verify`          | Live overlay health check (read-only)                        |
-| `make update`          | Omarchy packages/tools (including uv) + unused mise cleanup, then verification |
-| `make update-firmware` | Firmware only (fwupd) — opt-in                               |
-| `pkg-residue <package>` | Read-only audit for package leftovers after removal [D-PKG-REMOVE] |
-| `security-scan`        | Read-only ClamAV + posture scan (see [Security scans](#security-scans)) |
+| Command                 | What it does                                                                        |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| `./install`             | Re-converge the overlay                                                             |
+| `make ci`               | Lint + format check + docs integrity (run before committing)                        |
+| `make fmt`              | Auto-fix formatting (shfmt + prettier)                                              |
+| `make verify`           | Live overlay health check (read-only)                                               |
+| `make update`           | Omarchy packages (including agents and uv) + unused mise cleanup, then verification |
+| `make update-firmware`  | Firmware only (fwupd) — opt-in                                                      |
+| `pkg-residue <package>` | Read-only audit for package leftovers after removal [D-PKG-REMOVE]                  |
+| `security-scan`         | Read-only ClamAV + posture scan (see [Security scans](#security-scans))             |
 
 Network diagnostics are available through `nmap`, installed from Arch `extra`
 via `packages.txt` and the repo's normal `omarchy pkg add` convergence path.
@@ -330,13 +329,12 @@ machine was never compromised.
 make update
 ```
 
-Run in a terminal. `omarchy update -y` owns package, migration, mise-backed
-agent updates, and orphan review; on Omarchy 4.0.5 it can still ask whether to
+Run in a terminal. `omarchy update -y` owns package (agents included),
+migration, and orphan review; on Omarchy 4.0.5 it can still ask whether to
 remove orphans despite `-y`. There is no separate repo preflight or automatic
 package-removal policy. Review the proposed removals and decline if unsure.
-Omarchy 4.5 declares uv and agent CLIs in `/etc/mise/conf.d/omarchy-tools.toml`
-and provides native lazy shims; do not recreate the retired `~/.local/bin` agent
-wrappers or run `uv self update` on a mise install. Then run native mise cleanup
+Omarchy 4.6 installs uv and agent CLIs as packages; do not recreate the retired
+`~/.local/bin` agent wrappers or run `uv self update`. Then run native mise cleanup
 and `make verify`. Update and cleanup failures are warned so remaining work and
 read-only verification still run.
 [F-CLI][D-CI]

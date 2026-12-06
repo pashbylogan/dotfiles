@@ -29,10 +29,18 @@ local function dispatcher(kind)
     return { kind = kind, args = args }
   end
 end
+local monitors = {
+  { name = "DP-1", description = "Acer XV272U 0x01" },
+  { name = "eDP-1", description = "" },
+}
 local env = {
   tostring = tostring,
+  ipairs = ipairs,
   o = {},
-  hl = { dsp = {
+  hl = { get_monitors = function()
+    assert(not loading, "load-time monitor query")
+    return monitors
+  end, dsp = {
     focus = dispatcher("focus"),
     window = { move = dispatcher("window.move") },
     workspace = { move = dispatcher("workspace.move") },
@@ -46,7 +54,7 @@ loading = false
 assert(env.o.workspaces == M)
 local count = 0
 for _ in pairs(M) do count = count + 1 end
-assert(count == 4, "only four compatibility methods are needed")
+assert(count == 5, "only five compatibility methods are needed")
 '''
         result = subprocess.run(
             [LUA, "-", str(ADAPTER)], input=script + body,
@@ -85,6 +93,13 @@ for _, direction in ipairs({"l", "r", "u", "d"}) do
 end
 ''')
 
+    def test_identities_match_omarchy_monitor_identity_fallback(self):
+        self.run_contract('''
+local ids = M.identities()
+assert(ids["DP-1"] == "Acer XV272U 0x01")
+assert(ids["eDP-1"] == "eDP-1")
+''')
+
     def test_installer_refuses_first_deployment_in_live_session(self):
         with tempfile.TemporaryDirectory(prefix="t3-task-") as tmp:
             env = dict(os.environ, HOME=tmp, HYPRLAND_INSTANCE_SIGNATURE="test-session")
@@ -120,6 +135,10 @@ end
             shadow.symlink_to(ADAPTER)
             runtime = home / "runtime"
             runtime.mkdir(mode=0o700)
+            # A saved display-panel choice makes monitor-settings call identities().
+            settings = home / ".local/state/omarchy/monitors/settings"
+            settings.parent.mkdir(parents=True)
+            settings.write_text("2560x1440@144\t0x0\t1.333333\t\tAcer XV272U\n")
             config = home / ".config/hypr/hyprland.lua"
             config.parent.mkdir(parents=True)
             config.write_text('''
@@ -130,6 +149,7 @@ assert(package.searchpath("default.hypr.monitor-workspaces", package.path) ==
 local M = require("default.hypr.monitor-workspaces")
 assert(M == o.workspaces)
 require("default.hypr.bindings.tiling")
+require("default.hypr.monitor-settings")
 -- Construct dispatchers only; never execute them or contact a compositor.
 for _, n in ipairs({1, 10, 11, 38}) do
   M.focus(n, "DP-2")

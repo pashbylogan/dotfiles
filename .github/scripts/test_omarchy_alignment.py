@@ -10,7 +10,6 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[2]
 VERIFY = (REPO / '.github/scripts/verify.sh').read_text()
-INSTALL = (REPO / 'install').read_text()
 
 
 def section(text, start, end):
@@ -34,42 +33,6 @@ class OmarchyAlignmentTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
-    def check_agents(self, relative_path='.local/share/mise/shims'):
-        shims = self.home / '.local/share/mise/shims'
-        shims.mkdir(parents=True)
-        selected = self.home / relative_path
-        selected.mkdir(parents=True, exist_ok=True)
-        for agent in 'codex claude crush agy copilot opencode pi omp grok'.split():
-            shim = shims / agent
-            shim.symlink_to('/usr/bin/true')
-            if selected != shims:
-                binary = selected / agent
-                binary.write_text('#!/bin/sh\nexit 99\n')
-                binary.chmod(0o755)
-        body = section(VERIFY, 'for agent in codex ', '\ncheck_jq_fixed_point()')
-        return self.run_shell(body, path=selected)
-
-    def test_native_shims(self):
-        self.assertEqual(self.check_agents().splitlines(), ['PASS'] * 9)
-
-    def test_mise_activation_can_precede_shims(self):
-        result = self.check_agents('.local/share/mise/installs/agent/latest/bin')
-        self.assertEqual(result.splitlines(), ['PASS'] * 9)
-
-    def test_unmanaged_binaries_are_reported(self):
-        self.assertEqual(self.check_agents('unmanaged').splitlines(), ['MISS'] * 9)
-
-    def test_retired_plugin_cleanup_preserves_local_files(self):
-        plugin = self.home / '.config/omarchy/plugins/pashbyl.workspaces'
-        plugin.mkdir(parents=True)
-        manifest = plugin / 'manifest.json'
-        manifest.symlink_to(REPO / 'omarchy/.config/omarchy/plugins/pashbyl.workspaces/manifest.json')
-        qml = plugin / 'Workspaces.qml'
-        qml.write_text('personal replacement')
-        self.run_shell(section(INSTALL, 'for plugin_file in manifest.json ', '\nSTOW_PKGS='))
-        self.assertFalse(manifest.is_symlink())
-        self.assertEqual(qml.read_text(), 'personal replacement')
-
     def test_t3_installation_contract(self):
         appimage = self.home / '.local/share/t3code/T3-Code.AppImage'
         launcher = self.home / '.local/share/applications/t3code.desktop'
@@ -92,7 +55,7 @@ class OmarchyAlignmentTests(unittest.TestCase):
         body = section(VERIFY, 'SHELL_JSON=', '\n# Git checkout,')
         shell.write_text(json.dumps({'bar': {'layout': layout}}))
         self.assertEqual(self.run_shell(body).strip(), 'PASS')
-        layout['centerEnd'].append({'id': 'pashbyl.workspaces'})
+        layout['centerEnd'].append({'id': 'omarchy.workspaces'})
         shell.write_text(json.dumps({'bar': {'layout': layout}}))
         self.assertEqual(self.run_shell(body).strip(), 'MISS')
 

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from agent_config import AgentConfig, INSTRUCTIONS, STATIC
+from agent_config import AgentConfig, CANONICAL, LINKS, RETIRED_LINKS, STATIC
 
 
 class AgentConfigTests(unittest.TestCase):
@@ -48,12 +48,14 @@ class AgentConfigTests(unittest.TestCase):
         auth.parent.mkdir(parents=True)
         auth.write_text('local fixture secret')
         self.install()
-        before = {name: (self.home / name).stat().st_mtime_ns for name in INSTRUCTIONS}
+        canonical = self.home / CANONICAL
+        before = canonical.stat().st_mtime_ns
         self.install()
         self.assertEqual(auth.read_text(), 'local fixture secret')
-        for name in INSTRUCTIONS:
-            self.assertFalse((self.home / name).is_symlink())
-            self.assertEqual((self.home / name).stat().st_mtime_ns, before[name])
+        self.assertFalse(canonical.is_symlink())
+        self.assertEqual(canonical.stat().st_mtime_ns, before)
+        for name in LINKS:
+            self.assertEqual((self.home / name).readlink(), canonical)
         self.assertTrue((self.home / '.claude').is_dir())
         self.assertFalse((self.home / '.claude').is_symlink())
 
@@ -76,35 +78,52 @@ class AgentConfigTests(unittest.TestCase):
         self.install()
         self.config.source.write_text('Revised guidance\n')
         self.install()
-        for name in INSTRUCTIONS:
+        for name in (CANONICAL, *LINKS):
             self.assertEqual((self.home / name).read_text(), 'Revised guidance\n')
 
     def test_unmanaged_or_locally_changed_guidance_blocks_stow(self):
-        dest = self.home / INSTRUCTIONS[0]
-        dest.parent.mkdir(parents=True)
-        dest.write_text('private rules')
-        with patch('agent_config.subprocess.run') as run:
-            with self.assertRaisesRegex(ValueError, 'Local edits'):
-                self.config.install()
-            run.assert_not_called()
-        self.assertEqual(dest.read_text(), 'private rules')
+        for relative in (CANONICAL, LINKS[0]):
+            dest = self.home / relative
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text('private rules')
+            with patch('agent_config.subprocess.run') as run:
+                with self.assertRaisesRegex(ValueError, 'Local edits'):
+                    self.config.install()
+                run.assert_not_called()
+            self.assertEqual(dest.read_text(), 'private rules')
+            dest.unlink()
 
     def test_stow_conflict_does_not_publish_guidance(self):
         with patch('agent_config.subprocess.run', side_effect=subprocess.CalledProcessError(1, 'stow')):
             with self.assertRaises(subprocess.CalledProcessError):
                 self.config.install()
         self.assertFalse(self.config.state.exists())
-        self.assertFalse((self.home / INSTRUCTIONS[0]).exists())
+        self.assertFalse((self.home / CANONICAL).exists())
 
-    def test_identical_guidance_adopted_but_symlink_rejected(self):
-        dest = self.home / INSTRUCTIONS[0]
+    def test_legacy_copy_becomes_link_but_foreign_link_rejected(self):
+        dest = self.home / LINKS[0]
         dest.parent.mkdir(parents=True)
         dest.write_bytes(self.config.source.read_bytes())
         self.install()
+        self.assertEqual(dest.readlink(), self.home / CANONICAL)
         dest.unlink()
         dest.symlink_to(self.config.source)
-        with self.assertRaisesRegex(ValueError, 'regular instruction'):
+        with self.assertRaisesRegex(ValueError, 'Unmanaged instruction link'):
             self.config.plan()
+
+    def test_omarchy_layout_is_adopted(self):
+        # `omarchy agent instructions` moves the first copy it finds into place
+        # and links the rest, or seeds a header-only file when there is none.
+        canonical = self.home / CANONICAL
+        canonical.parent.mkdir(parents=True)
+        for relative in LINKS:
+            link = self.home / relative
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(canonical)
+        for seeded in (self.config.source.read_bytes(), b'<!-- Your instructions -->\n'):
+            canonical.write_bytes(seeded)
+            self.install()
+            self.config.verify()
 
     def test_verify_missing_install_is_read_only(self):
         before = list(self.home.rglob('*'))
@@ -133,9 +152,20 @@ class AgentConfigTests(unittest.TestCase):
         self.assertEqual(link.readlink(), old)
         self.assertFalse(self.config.state.exists())
 
+    def test_retired_repo_links_removed_but_foreign_files_kept(self):
+        relative, source = next(iter(RETIRED_LINKS.items()))
+        ours = self.home / relative
+        ours.parent.mkdir(parents=True, exist_ok=True)
+        ours.symlink_to(self.config.harnesses / source)
+        self.install()
+        self.assertFalse(ours.is_symlink())
+        ours.write_text('user file')
+        self.install()
+        self.assertEqual(ours.read_text(), 'user file')
+
     def test_stow_command_owns_only_named_static_packages(self):
         command = self.config.stow_command()
-        self.assertEqual(command[-2:], ['claude', 'pi'])
+        self.assertEqual(command[-2:], ['-R', 'claude'])
         self.assertEqual(command[2], str(self.config.harnesses))
         self.assertNotIn('--adopt', command)
 

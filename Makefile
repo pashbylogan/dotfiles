@@ -21,9 +21,9 @@ BASH_FILES := install lib/style.sh $(wildcard bin/.local/bin/*) \
 	$(wildcard .github/scripts/*.sh)
 POSIX_FILES := $(wildcard uwsm/.config/uwsm/env.d/*.sh)
 SHELL_FILES := $(BASH_FILES) $(POSIX_FILES)
-PRETTIER_GLOBS := docs/*.html docs/registry.json agents/harnesses/pi/.pi/agent/extensions/*.ts
+PRETTIER_GLOBS := docs/*.html docs/registry.json
 DOCS_CHECK     := .github/scripts/check_docs.py
-# Pi's mutable JSON overlays and static extension share the gate. [D-PI-WEB]
+# Pi's mutable JSON overlays share the jq gate. [D-PI-WEB]
 JQ_FILTERS     := $(wildcard agents/harnesses/claude/*.jq) $(wildcard nvim/*.jq) $(wildcard agents/harnesses/opencode/*.jq) $(wildcard agents/harnesses/pi/*.jq)
 
 # ── output styling ───────────────────────────────────────────────────────────
@@ -74,7 +74,7 @@ tools: ## Show required tools + how to install them on Omarchy
 
 # ── machine maintenance ──────────────────────────────────────────────────────
 # `make update` bundles the frequent, low-risk channels: Omarchy/pacman/AUR
-# packages and mise tools (including uv). Firmware is the lone
+# packages, including agents and uv, and mise tools. Firmware is the lone
 # opt-in exception (`make update-firmware`) because it alone carries
 # device-specific reboot/power-cycle risk. [D-CI]
 update: ## Packages + Omarchy migrations/tools + unused mise cleanup, then verify

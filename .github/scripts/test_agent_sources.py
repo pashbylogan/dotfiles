@@ -14,7 +14,7 @@ class AgentSourcesTests(unittest.TestCase):
     def test_real_inventory_validates_offline(self):
         resources = validate_sources()
         self.assertEqual({name for name, _ in resources},
-                         {'skill/ub-mode', 'tool/crapper', 'tool/dryer', 'tool/mutator'})
+                         {'skill/ub-mode', 'tool/crapper', 'tool/dryer', 'tool/mutator', 'pi/omarchy'})
 
     def fixture(self):
         tmp = tempfile.TemporaryDirectory()

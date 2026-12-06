@@ -181,26 +181,32 @@
         >): Omarchy's install/default path, flags, extensions, policies, and
         theme refresh all target stable. Ghostty likewise uses the native
         terminal installer. ChatGPT uses its native
-        <code>Install → AI</code> flow, not a direct package entry. Hermes runs
+        <code>Install → AI</code> flow, not a direct package entry; that
+        installs the ChatGPT (Codex) desktop app, whose agent features the web
+        app lacks, so the same-named stock web launcher is denied. Hermes runs
         on Saruman instead of a local desktop: <code>hermes-desktop</code> is
-        denied in <code>packages.remove.txt</code>. Remove an existing local
-        installation with <code>omarchy remove ai hermes</code> to clean up its
-        managed runtime too; retaining chats, memories, skills, and credentials
-        is the native default. As checked on 26 October 2026, the browser-hosted
-        Desktop workspace landed upstream after the official
+        not installed, and no Omarchy 4.6 base list installs it, so it needs no
+        deny-list entry. Remove an existing local installation with
+        <code>omarchy remove ai hermes</code> to clean up its managed runtime
+        too; retaining chats, memories, skills, and credentials is the native
+        default. As checked on 26 October 2026, the browser-hosted Desktop
+        workspace landed upstream after the official
         <code>v0.22.5</code>
         release; that release's Docker image does not provide
         <code>hermes webapp</code>. Wait for an official Docker release before
         enabling that workspace on Saruman. Its existing Web Dashboard is a
         different interface, not a replacement desktop workspace. Coding agents
-        use Omarchy's native lazy mise shims and update inside
-        <code>omarchy update</code>; the repo owns only config deltas. Obsidian
-        is a retained base package rather than a manifest entry;
-        <code>spotify</code> uses the sync-repo package selected by Quattro's
-        supported Spotify service installer; Discord uses Quattro's packaged web
-        app instead of the Arch native client; this removes a parallel
-        package/launcher identity and keeps the choice reversible if browser
-        voice or screen sharing regresses. <code>slack-desktop</code> and
+        are Omarchy packages and update inside <code>omarchy update</code>; the
+        repo owns only config deltas. Obsidian is a retained base package rather
+        than a manifest entry. Spotify uses Omarchy 4.6's stock web app: the
+        Spotify service installer that once selected the native
+        <code>spotify</code> package is gone, Brave Origin has Widevine enabled,
+        offline storage was unused (44 KB), and
+        <code>omarchy-launch-spotify</code> opens the web app once the native
+        client is removed. Discord uses Quattro's packaged web app instead of
+        the Arch native client; this removes a parallel package/launcher
+        identity and keeps the choice reversible if browser voice or screen
+        sharing regresses. <code>slack-desktop</code> and
         <code>claude-desktop</code> now use Omarchy's sync repository through
         <code>packages.txt</code>, not the AUR. On the installed Omarchy 4.0.6
         system, <code>pacman -Si slack-desktop claude-desktop</code> reports
@@ -226,7 +232,7 @@
         projects, sessions, and worktrees belong to the app and machine. The
         app-generated <code>com.t3tools.T3Code.desktop</code> entry can remain
         the active URL handler; neither it nor the profile is a deprecated
-        package artifact. Provider CLIs retain Omarchy mise ownership.
+        package artifact. Provider CLIs are Omarchy packages.
       </p>
       <p>
         The native Slack preference is deliberately narrow. Native Slack
@@ -274,29 +280,27 @@
         <code>gvfs</code>) is already part of the Omarchy baseline.
       </p>
       <p>
-        Omarchy 4.5 declares default tools in
-        <code>/etc/mise/conf.d/omarchy-tools.toml</code> and generates native
-        lazy shims in <code>~/.local/share/mise/shims/</code>. Migration
-        <code>1791382872.sh</code> retires recognized legacy
-        <code>~/.local/bin</code> wrappers without touching custom ones. Agent
-        declarations typically auto-update every four hours with no release-age
-        delay; <code>omarchy update</code> also runs mise upgrades. The stock
-        set now includes Antigravity's <code>agy</code>, not the retired Gemini
-        wrapper. Verification checks shim resolution without launching agents or
-        downloading them.
+        Omarchy 4.6 declares no mise tools (<code
+          >/etc/mise/conf.d/omarchy-tools.toml</code
+        >
+        is now empty). Migrations <code>1795318856.sh</code> and
+        <code>1795441383.sh</code> replace Pi, the agents in use and
+        <code>uv</code> with packages and remove the copies mise installed for
+        Omarchy; other agents install from Install → AI → CLI. Verification no
+        longer checks agent provisioning: Omarchy owns it end to end.
       </p>
       <p>
-        Pi is part of Omarchy's stock lazy tool set. The
-        <a href="decisions.html#D-PI-WEB">D-PI-WEB</a> overlay invokes
-        <code>pi</code> through PATH to provision a missing or incorrect
-        web-access extension, downloading Pi on a fresh machine. Do not call
-        <code>omarchy mise install pi</code> to recreate a retired wrapper:
-        native mise declarations own provisioning and upgrades. Pi stays out of
-        both package manifests, and its authentication and session state remain
-        machine-local. Pi reads the repo's shared
-        <code>AGENTS.md</code> natively. The stock menu offers Setup → Defaults
-        → Agent → Pi. Verified on Omarchy <code>4.0.4</code> on 2 October 2026:
-        <code>mise latest pi</code> resolves to <code>1.0.0</code>.
+        Pi ships with Omarchy 4.6 as the <code>pi-coding-agent</code> base
+        package. The <a href="decisions.html#D-PI-WEB">D-PI-WEB</a> overlay
+        invokes <code>pi</code> through PATH to provision a missing or incorrect
+        Sol-pi revision; web search and fetch are Omarchy's own Pi tools. Pi
+        stays out of both package manifests, and its authentication and session
+        state remain machine-local. Pi reads the shared
+        <code>~/.agents/AGENTS.md</code> through its
+        <code>~/.pi/agent/AGENTS.md</code> link. The stock menu offers Setup →
+        Defaults → Agent → Pi. Verified on Omarchy <code>4.0.4</code> on 2
+        October 2026: <code>mise latest pi</code> resolves to
+        <code>1.0.0</code>.
       </p>
 
       <h2 id="F-MALWARE-SCANNER">
@@ -859,7 +863,18 @@ hyprctl reload</code></pre>
           <code>/usr/share/omarchy/migrations/1791382872.sh</code>,
           <code>/usr/share/omarchy/bin/omarchy-install-dev-env</code>, and
           <code>/usr/share/omarchy/bin/omarchy-update-mise</code>
-          (native lazy shims, wrapper retirement, uv ownership, and updates).
+          (native lazy shims, wrapper retirement, uv ownership, and updates; 4.6
+          moved agents and uv to pacman packages).
+        </li>
+        <li>
+          Installed Omarchy <code>4.6.0-1</code>:
+          <code>/usr/share/omarchy/migrations/1795318856.sh</code>,
+          <code>/usr/share/omarchy/migrations/1795441383.sh</code>,
+          <code>/usr/share/omarchy/install/omarchy-base.packages</code>
+          (agents, Pi and uv as packages);
+          <code>/usr/share/omarchy/bin/omarchy-launch-spotify</code> and
+          <code>/usr/share/omarchy/default/regions/global/applications</code>
+          (Spotify web app as the default).
         </li>
         <li>
           <a href="https://github.com/earendil-works/pi/releases/tag/v1.0.0"

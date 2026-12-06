@@ -128,8 +128,8 @@
           <tr>
             <td><code>D-DEV-ENV</code></td>
             <td>
-              uv/Go use native mise dev-env ownership; install reconciles pacman
-              copies and Omarchy updates uv without self-update
+              Go uses native mise dev-env ownership and install reconciles a
+              pacman copy; uv is an Omarchy 4.6 base package
             </td>
             <td><a href="decisions.html#D-DEV-ENV">decisions</a></td>
             <td><code>install</code></td>
@@ -203,8 +203,8 @@
           <tr>
             <td><code>D-GLOBAL-WORKSPACES</code></td>
             <td>
-              Stateless global IDs; fresh-login transition and live acceptance
-              gates
+              Stateless global IDs plus display-panel monitor identities;
+              fresh-login transition and live acceptance gates
             </td>
             <td><a href="decisions.html#D-GLOBAL-WORKSPACES">decisions</a></td>
             <td>
@@ -285,8 +285,8 @@
           <tr>
             <td><code>D-QUICKSHELL-DELTAS</code></td>
             <td>
-              Stock monitor-aware workspaces after the menu, old clone retired
-              through native plugin/bar commands; mutable shell config unstowed
+              Stock workspaces widget after the menu through native bar
+              commands, old clone retired; mutable shell config unstowed
             </td>
             <td>
               <a href="decisions.html#D-QUICKSHELL-DELTAS">decisions</a>
@@ -314,9 +314,9 @@
             <td><code>D-TERM-GHOSTTY</code></td>
             <td>
               Ghostty is installed and selected through independently guarded
-              official flows before Alacritty and Foot are removed via
-              <code>packages.remove.txt</code>, including their stale user
-              launchers
+              official flows before Foot is removed via
+              <code>packages.remove.txt</code>, including its stale user
+              launcher
             </td>
             <td><a href="decisions.html#D-TERM-GHOSTTY">decisions</a></td>
             <td>
@@ -345,8 +345,8 @@
               <code>settings.json</code> (Claude rewrites it), leave model and
               effort selection to Claude Code's defaults or the user's picker
               choices (no model or effort pins or consent flags Claude Code
-              resets itself), opt into Quattro's generated
-              <code>custom:omarchy</code> theme, exclude all secrets/state/cache
+              resets itself), activate Omarchy's generated Claude theme through
+              its own helper, exclude all secrets/state/cache
             </td>
             <td><a href="decisions.html#D-CLAUDE-CONFIG">decisions</a></td>
             <td>
@@ -361,10 +361,10 @@
           <tr>
             <td><code>D-PI-WEB</code></td>
             <td>
-              Pinned web-access and Pi 1.x Sol-pi, shared portable convergence,
-              local PDF/observation storage, fused validation and native
-              compaction; no log reducer, hosted reader fallback, browser
-              cookies or hosted video analysis
+              Omarchy's Pi web tools on every host (pinned sparse checkout
+              without Omarchy); pinned Pi 1.x Sol-pi, shared portable
+              convergence, local observation storage, fused validation and
+              native compaction; no log reducer
             </td>
             <td><a href="decisions.html#D-PI-WEB">decisions</a></td>
             <td>
@@ -372,21 +372,23 @@
               <code>Makefile</code>, <code>.github/scripts/verify.sh</code>,
               <code>.github/scripts/test_pi.py</code>,
               <code>.github/scripts/agent_config.py</code>,
-              <code>.github/scripts/test_agent_config.py</code>
+              <code>.github/scripts/test_agent_config.py</code>,
+              <code>agents/sources.toml</code>
             </td>
           </tr>
           <tr>
             <td><code>D-AGENT-SKILLS</code></td>
             <td>
-              Central agent sources, shared instruction/skill copies, per-file
-              Stow assets and source/pin drift checks; T3-only scratch and
-              efficiency defaults; shared instructions own delegation/retry
-              decisions, handoffs and verification; task-based routing only
-              selects runtime/model, separating stable rules, replaceable
-              candidate defaults and endpoint privacy without duplicating T3
-              orchestration; portable simplify preserves Claude's native
-              command; user-supplied hill-climb and its references deploy to all
-              managed roots; portable aggregate includes the Pi overlay
+              Central agent sources, one shared instruction copy at
+              <code>~/.agents/AGENTS.md</code> linked from each harness, skill
+              copies, per-file Stow assets and source/pin drift checks; T3-only
+              scratch and efficiency defaults; shared instructions own
+              delegation/retry decisions, handoffs and verification; task-based
+              routing only selects runtime/model, separating stable rules,
+              replaceable candidate defaults and endpoint privacy without
+              duplicating T3 orchestration; portable simplify preserves Claude's
+              native command; user-supplied hill-climb and its references deploy
+              to all managed roots; portable aggregate includes the Pi overlay
             </td>
             <td><a href="decisions.html#D-AGENT-SKILLS">decisions</a></td>
             <td>
@@ -440,8 +442,8 @@
           <tr>
             <td><code>D-WEBAPP</code></td>
             <td>
-              Quattro-owned web apps curated through a persistent launcher
-              deny-list and the native remove command
+              Region-listed Omarchy web apps curated through a persistent
+              launcher deny-list and the native remove command
             </td>
             <td><a href="decisions.html#D-WEBAPP">decisions</a></td>
             <td>
@@ -588,13 +590,12 @@
               App channels are Omarchy-native first: Quattro owns Brave Origin,
               Ghostty, ChatGPT, T3 Code (native self-updating AppImage and
               theme, shared installation check in <code>lib/style.sh</code>),
-              the Discord web app, native lazy mise agent shims (including Pi,
-              without restoring retired wrappers), and Obsidian; Spotify follows
-              Quattro's sync-repo service package, Slack and Claude Desktop use
-              Omarchy sync-repo packages (Slack retains its browser fallback),
-              and other explicit extras follow their audited package channels;
-              local Hermes Desktop is denied in favor of Saruman, with browser
-              workspace deployment deferred until an official Docker release
+              the Discord and Spotify web apps, packaged agents (including Pi),
+              and Obsidian; Slack and Claude Desktop use Omarchy sync-repo
+              packages (Slack retains its browser fallback), and other explicit
+              extras follow their audited package channels; Hermes runs on
+              Saruman instead of a local desktop, with browser workspace
+              deployment deferred until an official Docker release
             </td>
             <td><a href="findings.html#F-APP-CHANNELS">findings</a></td>
             <td>
