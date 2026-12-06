@@ -36,14 +36,6 @@ set -eu
 printf 'pi %s\n' "$*" >>"$HOME/calls"
 [ ! -e "$HOME/fail-install" ] || exit 2
 agent="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
-if [ "$1" = remove ]; then
-  jq --arg s "$2" '.packages |= map(select((if type == "string" then . else .source end) != $s))' "$agent/settings.json" >"$agent/removed"
-  cat "$agent/removed" >"$agent/settings.json"
-  rm "$agent/removed"
-  name="${2#npm:}"
-  rm -rf "$agent/npm/node_modules/${name%@*}"
-  exit
-fi
 case "$2" in
   git:*)
     root="$agent/git/github.com/NVlabs/SoL-Pi"
@@ -216,19 +208,6 @@ fi
             self.run_helper("verify", ok=False)
             self.assertEqual(before, self.snapshot())
             path.write_bytes(original)
-
-    def test_legacy_packages_are_removed_through_pi(self):
-        self.write_json("settings.json", {"packages": ["npm:sol-pi@1.1.0", "npm:pi-web-access@0.44.0", "npm:other"]})
-        legacy = self.write_json("npm/node_modules/pi-web-access/package.json", {"name": "pi-web-access"})
-        self.run_helper()
-        self.assertEqual(self.calls(), ["pi remove npm:sol-pi@1.1.0", "pi remove npm:pi-web-access@0.44.0",
-                                        f"pi install {SOL}"])
-        self.assertFalse(legacy.exists())
-        self.assertEqual(json.loads((self.agent / "settings.json").read_text())["packages"], ["npm:other", SOL])
-        self.run_helper("verify")
-        before = self.snapshot()
-        self.run_helper()
-        self.assertEqual(before, self.snapshot())
 
     def test_host_without_omarchy_links_pinned_omarchy_package(self):
         self.env["OMARCHY_PATH"] = str(self.home / "absent")

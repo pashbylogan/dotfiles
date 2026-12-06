@@ -21,16 +21,6 @@ LINKS = ('.pi/agent/AGENTS.md', '.codex/AGENTS.md',
 STATIC = {
     '.claude/statusline-command.sh': 'claude/.claude/statusline-command.sh',
 }
-# Retired with pi-web-access; only this repo's own (now dangling) link is removed.
-RETIRED_LINKS = {
-    '.pi/agent/extensions/pi-web-access-pdf-compat.ts':
-        'pi/.pi/agent/extensions/pi-web-access-pdf-compat.ts',
-}
-LEGACY_PACKAGES = re.compile(r'^npm:(sol-pi|pi-web-access)(@|$)')
-
-
-def source_of(package):
-    return package if isinstance(package, str) else package['source']
 
 
 class PiConfig:
@@ -142,13 +132,6 @@ class PiConfig:
         for command in (pi, 'npm', 'git'):
             if not shutil.which(command):
                 raise ValueError(f'Pi configuration requires {command} on PATH')
-        if self.settings.exists():
-            packages = json.loads(self.settings.read_text()).get('packages') or []
-            legacy = [s for s in map(source_of, packages) if LEGACY_PACKAGES.match(s)]
-            for source in legacy:
-                subprocess.run([pi, 'remove', source], env=self.env, check=True)
-            if legacy:
-                plan = self.plan()
         for path, value in plan.items():
             if path.exists() and json.loads(path.read_text()) == value:
                 continue
@@ -230,23 +213,9 @@ class AgentConfig:
         self.pi.plan()
         for relative in STATIC:
             real_parents(self.home / relative, self.home)
-        # Migrate only exact links from the former top-level Stow packages.
-        legacy = []
-        for relative, source in STATIC.items():
-            dest = self.home / relative
-            if dest.is_symlink() and dest.resolve() == (self.repo / source).resolve():
-                legacy.append((dest, dest.readlink()))
-        try:
-            for dest, _ in legacy:
-                dest.unlink()
-            # A dry run surfaces all other conflicts before guidance is deployed.
-            subprocess.run(self.stow_command() + ['--simulate'], check=True)
-            subprocess.run(self.stow_command(), check=True)
-        except BaseException:
-            for dest, target in legacy:
-                if not dest.exists() and not dest.is_symlink():
-                    dest.symlink_to(target)
-            raise
+        # A dry run surfaces all conflicts before guidance is deployed.
+        subprocess.run(self.stow_command() + ['--simulate'], check=True)
+        subprocess.run(self.stow_command(), check=True)
         canonical = self.home / CANONICAL
         canonical.parent.mkdir(parents=True, exist_ok=True)
         if not canonical.exists() or canonical.read_bytes() != content:
@@ -266,10 +235,6 @@ class AgentConfig:
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.unlink(missing_ok=True)
             dest.symlink_to(canonical)
-        for relative, source in RETIRED_LINKS.items():
-            dest = self.home / relative
-            if dest.is_symlink() and dest.resolve() == (self.harnesses / source).resolve():
-                dest.unlink()
         self.pi.install()
         self.verify_assets()
 

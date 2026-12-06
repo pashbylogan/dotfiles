@@ -66,10 +66,10 @@ step additionally requires an existing Pi launcher, Git, jq, and Node.js
 Pi's web tools are Omarchy's own Pi package. Omarchy hosts link it themselves;
 hosts without Omarchy get the same `~/.pi/agent/extensions/omarchy` link to a
 shallow sparse checkout of the commit pinned under `[pi.omarchy]` in
-`sources.toml`, which `make check-agent-updates` reports on. Pi also uses Sol-pi's
-Pi 1.x compatibility commit. The agent-config script merges the settings and
-Sol-pi JSON deltas and removes retired `npm:sol-pi` / `npm:pi-web-access`
-registrations through `pi remove`. It does not alter Pi itself. Action Fusion,
+`sources.toml`; `make verify` fails on Omarchy hosts when that pin no longer
+matches `omarchy version`. Pi also uses Sol-pi's Pi 1.x compatibility commit.
+The agent-config script merges the settings and Sol-pi JSON deltas. It does not
+alter Pi itself. Action Fusion,
 local ObservationPack, and native Online Context Compact are on;
 Evidence-Preserving Reducer is off to prevent separate model calls containing
 diagnostic logs. Local observation
@@ -180,12 +180,10 @@ prerequisites. This is not evidence for every project's language runtime.
 Previous standalone source/history, initial guidance and obsolete managed Codex
 copies are preserved in timestamped directories under
 `~/.local/state/dotfiles/migrations/`. Only known, unchanged managed content was
-retired; no unrelated skills or agent state were removed. Legacy Stow links to
-the former top-level `claude/` and `pi/` packages are retargeted only when their
-exact old destinations match; a failed Stow operation restores removed legacy
-links. Unknown links and real conflicting files still require explicit resolution.
+retired; no unrelated skills or agent state were removed. Unknown links and real
+conflicting files require explicit resolution.
 
-To uninstall, first preserve edits, unstow only `claude`/`pi` from
+To uninstall, first preserve edits, unstow only `claude` from
 `agents/harnesses`, and remove only the deployed files/directories recorded by
 the two ownership manifests and the three runtime CLI links. Never remove whole
 agent directories, their credentials, or unrelated state.

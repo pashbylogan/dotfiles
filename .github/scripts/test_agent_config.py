@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from agent_config import AgentConfig, CANONICAL, LINKS, RETIRED_LINKS, STATIC
+from agent_config import AgentConfig, CANONICAL, LINKS, STATIC
 
 
 class AgentConfigTests(unittest.TestCase):
@@ -130,38 +130,6 @@ class AgentConfigTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.config.verify()
         self.assertEqual(before, list(self.home.rglob('*')))
-
-    def test_known_legacy_links_migrate(self):
-        for relative, source in STATIC.items():
-            link = self.home / relative
-            link.parent.mkdir(parents=True, exist_ok=True)
-            link.symlink_to(self.config.repo / source)
-        self.install()
-        self.config.verify()
-
-    def test_failed_stow_restores_known_legacy_links(self):
-        relative, source = next(iter(STATIC.items()))
-        link = self.home / relative
-        link.parent.mkdir(parents=True, exist_ok=True)
-        old = self.config.repo / source
-        link.symlink_to(old)
-        with patch('agent_config.subprocess.run', side_effect=subprocess.CalledProcessError(1, 'stow')):
-            with self.assertRaises(subprocess.CalledProcessError):
-                self.config.install()
-        self.assertTrue(link.is_symlink())
-        self.assertEqual(link.readlink(), old)
-        self.assertFalse(self.config.state.exists())
-
-    def test_retired_repo_links_removed_but_foreign_files_kept(self):
-        relative, source = next(iter(RETIRED_LINKS.items()))
-        ours = self.home / relative
-        ours.parent.mkdir(parents=True, exist_ok=True)
-        ours.symlink_to(self.config.harnesses / source)
-        self.install()
-        self.assertFalse(ours.is_symlink())
-        ours.write_text('user file')
-        self.install()
-        self.assertEqual(ours.read_text(), 'user file')
 
     def test_stow_command_owns_only_named_static_packages(self):
         command = self.config.stow_command()

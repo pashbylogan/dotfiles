@@ -137,7 +137,6 @@ have omarchy-shell-config || die "Omarchy Quattro is required — upgrade the OS
 if have stow; then
   success "stow present"
 else
-  have omarchy || die "Omarchy CLI not found — this repo targets Omarchy. Install stow manually: sudo pacman -S stow"
   info "installing stow via omarchy"
   omarchy pkg add stow
 fi
@@ -147,7 +146,6 @@ fi
 if have jq; then
   success "jq present"
 else
-  have omarchy || die "jq required by apply_jq_deltas but Omarchy CLI not found. Install jq manually: sudo pacman -S jq"
   info "installing jq via omarchy"
   omarchy pkg add jq
 fi
@@ -273,23 +271,16 @@ unset OPENCODE_CONFIG
 
 # uv is an Omarchy base package; Go stays on Omarchy's dev-env channel so PATH
 # ownership stays consistent. [D-DEV-ENV][F-CLI][D-IDEMPOTENT]
-ensure_dev_env_tool() {
-  local tool="$1" kind="$2"
-  if pacman -Qq "$tool" >/dev/null 2>&1; then
-    info "dropping pacman copy of $tool (omarchy dev-env is canonical for this tool)"
-    # Package removal can fail on reverse dependencies; keep reconciliation
-    # best-effort rather than aborting unrelated installer work.
-    if ! omarchy pkg drop "$tool"; then
-      warn "  could not drop pacman $tool (likely a reverse dependency); leaving it in place"
-    fi
-  fi
-  if ! have "$tool"; then
-    info "installing $tool via 'omarchy install dev-env $kind'"
-    omarchy install dev-env "$kind"
-  fi
-}
-
-ensure_dev_env_tool go go
+if pacman -Qq go >/dev/null 2>&1; then
+  info "dropping pacman copy of go (omarchy dev-env is canonical for this tool)"
+  # Package removal can fail on reverse dependencies; keep reconciliation
+  # best-effort rather than aborting unrelated installer work.
+  omarchy pkg drop go || warn "  could not drop pacman go (likely a reverse dependency); leaving it in place"
+fi
+if ! have go; then
+  info "installing go via 'omarchy install dev-env go'"
+  omarchy install dev-env go
+fi
 
 # Skills are managed copies; only the disposable CLI environment stays local. [D-AGENT-SKILLS]
 step "Shared coding-agent skills and companion tools"

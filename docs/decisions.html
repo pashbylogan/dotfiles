@@ -207,10 +207,9 @@
               pacman/AUR or hand-rolled installers. Since Omarchy 4.6,
               <code>uv</code> is an <code>omarchy-base</code> package (migration
               <code>1795441383.sh</code>), so the overlay no longer reconciles
-              it. <code>./install</code>'s
-              <code>ensure_dev_env_tool</code> helper actively reconciles: if
-              pacman owns the tool, <code>omarchy pkg drop</code> it (graceful
-              on dep-conflict refusal); if not on PATH, install via
+              it. <code>./install</code> actively reconciles Go: if pacman owns
+              it, <code>omarchy pkg drop</code> it (graceful on dep-conflict
+              refusal); if not on PATH, install via
               <code>omarchy install dev-env</code>. No path pinning — omarchy
               lands each tool wherever upstream defaults today (currently a mise
               shim for Go), and <code>command -v</code> finds it.
@@ -256,13 +255,10 @@
               preserve unrelated state, and normalize the owned package to
               <code
                 >git:github.com/NVlabs/SoL-Pi@219568034fa54ed121ede80961655e33dfb9d0e3</code
-              >. Retired <code>npm:sol-pi</code> and
-              <code>npm:pi-web-access</code> registrations are removed through
-              <code>pi remove</code>, and the old stowed PDF-compatibility link
-              is removed only when it points into this repo. Omarchy provisions
-              Node when missing; portable mode requires Pi, Git, jq, and Node
-              &gt;=22.19/npm already on PATH. Authentication, sessions, package
-              caches, and Omarchy's theme remain local. See
+              >. Omarchy provisions Node when missing; portable mode requires
+              Pi, Git, jq, and Node &gt;=22.19/npm already on PATH.
+              Authentication, sessions, package caches, and Omarchy's theme
+              remain local. See
               <a href="findings.html#F-APP-CHANNELS">F-APP-CHANNELS</a>.
             </td>
             <td>
@@ -282,7 +278,9 @@
               through <code>gh</code> instead. One package everywhere also
               removes the tool-name collision Omarchy's
               <code>web_search</code> caused with <code>pi-web-access</code>.
-              Bump the Omarchy pin when Omarchy upgrades;
+              Bump the Omarchy pin when Omarchy upgrades:
+              <code>make verify</code> fails on Omarchy hosts when the pinned
+              tag differs from <code>omarchy version</code>, and
               <code>make check-agent-updates</code> confirms the tag still
               resolves to the pinned commit. <br /><br />
               Default chats use <code>openai/gpt-6.1-sol</code>. Enable Sol-pi
