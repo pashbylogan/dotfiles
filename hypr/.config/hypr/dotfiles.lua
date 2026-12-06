@@ -84,8 +84,11 @@ o.window(
 -- toggle-split/keybindings/layout, SUPER+SPACE the root menu, SUPER+SHIFT+S
 -- Maps, and SUPER+I input language (a no-op with one layout and no input
 -- method). SUPER+ALT+SPACE (the Apps menu) stays free; leave SUPER+E free, as
--- the workspace-layout toggle conflicts with our overrides. [D-KEYBIND-OVERRIDES]
+-- the workspace-layout toggle conflicts with our overrides. SUPER+SHIFT+SPACE
+-- hid the top bar whenever Shift caught the Apps menu chord; the bar stays on,
+-- and Menu > Appearance > Menu Bar still hides it. [D-KEYBIND-OVERRIDES]
 hl.unbind("SUPER + ALT + SPACE")
+hl.unbind("SUPER + SHIFT + SPACE")
 
 -- Menu and panel tables reach the shell through its global shortcuts, so a
 -- keypress spawns nothing. [D-KEYBIND-OVERRIDES]

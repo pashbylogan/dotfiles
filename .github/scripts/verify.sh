@@ -246,6 +246,12 @@ if have omarchy-shell && omarchy-shell shell ping >/dev/null 2>&1; then
 else
   skip "Quickshell IPC (shell not running in this session)"
 fi
+# The top bar stays on; its toggle chord is unbound. [D-KEYBIND-OVERRIDES]
+if omarchy-toggle-enabled bar-off 2>/dev/null; then
+  miss "top bar is hidden — run 'omarchy toggle bar off'"
+else
+  pass "top bar is shown"
+fi
 unset SHELL_JSON
 
 # Official default flows own all browser/terminal integration. [D-BROWSER-DEFAULT][D-TERM-GHOSTTY]
