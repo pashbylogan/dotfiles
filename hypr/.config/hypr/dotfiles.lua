@@ -129,24 +129,3 @@ o.bind(
   "Clipboard history",
   "omarchy-shell shell toggle omarchy.clipboard"
 )
-
--- Known displays. eDP-1 deliberately remains governed by Quattro's internal
--- monitor/lid toggles. [D-MONITORS]
-hl.monitor({
-  output = "desc:Acer Technologies XV272U 0x01822E61",
-  mode = "2560x1440@144",
-  position = "0x0",
-  scale = 1.333333,
-})
-hl.monitor({
-  output = "desc:Acer Technologies XV272U V 332506A1C3LIJ",
-  mode = "2560x1440@144",
-  position = "1920x0",
-  scale = 1.333333,
-})
-hl.monitor({
-  output = "desc:Dell Inc. DELL U2719DC GGBR4N2",
-  mode = "2560x1440@59.95",
-  position = "0x0",
-  scale = 1.25,
-})

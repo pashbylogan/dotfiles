@@ -428,10 +428,10 @@
     },
     {
       "id": "D-MONITORS",
-      "title": "Known external monitor layouts as description-matched Lua rules; eDP-1 remains governed by Quattro's lid and internal-monitor toggles",
+      "title": "Omarchy's monitor panel owns monitor settings, saved per physical monitor; the overlay keeps no monitor rules, and eDP-1 remains governed by Omarchy's lid and internal-monitor toggles",
       "canonical": "decisions.html#D-MONITORS",
       "appears_in": ["findings.html"],
-      "code_paths": ["hypr/.config/hypr/dotfiles.lua"],
+      "code_paths": [],
       "related": [
         "D-DELTA-STORAGE",
         "F-HYPR-SEAM",
@@ -605,7 +605,7 @@
       "id": "F-MONITOR-RULE-APPLY",
       "title": "Hyprland matches `monitor =` rules at startup AND on hot-plug; `desc:` is a documented prefix match (excluding the trailing portname); empty-`output` is a fallback only when no other rule matches",
       "canonical": "findings.html#F-MONITOR-RULE-APPLY",
-      "appears_in": ["decisions.html"],
+      "appears_in": [],
       "code_paths": [],
       "related": ["D-MONITORS", "F-HYPR-SEAM", "F-LUA"]
     },
@@ -613,7 +613,7 @@
       "id": "F-MONITOR-SCALE-PERSIST",
       "title": "Omarchy's `omarchy-hyprland-monitor-scaling-cycle` (Super+/) auto-persists scale to monitors.conf only when the file matches a single `monitor=,preferred,auto,N` wildcard; multi-monitor desc:-rule layouts must persist scale by editing the user's overlay directly",
       "canonical": "findings.html#F-MONITOR-SCALE-PERSIST",
-      "appears_in": ["decisions.html"],
+      "appears_in": [],
       "code_paths": [],
       "related": [
         "D-MONITORS",
@@ -625,7 +625,7 @@
       "id": "F-DOCK-MST-SEAM",
       "title": "The dock's two externals share a DP-MST link with sequential commits; a single vertical seam was absent from the captured frame and cleared by a modeset, but its root cause remains unconfirmed and the workaround is deliberately not automated",
       "canonical": "findings.html#F-DOCK-MST-SEAM",
-      "appears_in": ["decisions.html"],
+      "appears_in": [],
       "code_paths": [],
       "related": [
         "D-MONITORS",

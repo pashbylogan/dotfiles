@@ -647,6 +647,8 @@
         >
         helps with positioning but has the same persistence gap, and third-party
         <code>hyprdynamicmonitors</code> would fill it but is not bundled.
+        Omarchy 4.6 closed the gap: its monitor panel saves each monitor's
+        settings, so the overlay's rules are gone.
       </p>
 
       <h2 id="F-DOCK-MST-SEAM">
@@ -695,9 +697,10 @@
       <pre><code>hyprctl eval 'hl.monitor({ output = "DP-4", mode = "2560x1440@120" })'
 hyprctl reload</code></pre>
       <p>
-        The reload restores mode, position and scale together from
-        <a href="decisions.html#D-MONITORS">D-MONITORS</a>, which matters
-        because a mode-only rule
+        The reload restores mode, position and scale together from the monitor
+        panel's saved settings (<a href="decisions.html#D-MONITORS"
+          >D-MONITORS</a
+        >), which matters because a mode-only rule
         <strong>resets scale to <code>1</code></strong> and reflows every window
         on the head.
       </p>

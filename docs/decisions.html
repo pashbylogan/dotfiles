@@ -1000,139 +1000,36 @@
           </tr>
           <tr id="D-MONITORS">
             <td>
-              <code class="meta">D-MONITORS</code> Known external monitor
-              layouts
+              <code class="meta">D-MONITORS</code> Omarchy's monitor panel owns
+              monitor settings
             </td>
-            <td><span class="badge badge-done">in (fragment)</span></td>
+            <td><span class="badge badge-done">native</span></td>
             <td>
-              Three <code>monitor =</code> lines in the overlay encode known
-              external displays. The home dock layout is:
-              <strong>DP-5 (Acer XV272U) primary at <code>0x0</code></strong
-              >,
-              <strong
-                >DP-4 (Acer XV272U V) secondary at <code>1920x0</code></strong
-              >, both at native <code>2560×1440 @ 144 Hz</code> and compositor
-              scale <code>1.333333</code> (effective logical
-              <code>1920×1080</code> per panel — the secondary's position is in
-              <em>scaled</em> pixels, hence <code>1920x0</code> rather than
-              <code>2560x0</code>; see
-              <a href="findings.html#F-MONITOR-SCALE-PERSIST"
-                >F-MONITOR-SCALE-PERSIST</a
-              >
-              for why we set scale in the overlay rather than via the
-              <code>Super + /</code> cycle). The work monitor is
-              <strong
-                >DP-1 (Dell U2719DC) at <code>0x0</code>, native
-                <code>2560×1440 @ 59.95 Hz</code>, compositor scale
-                <code>1.25</code></strong
-              >; its EDID advertises no higher-refresh native mode, so this rule
-              favors the best-quality native resolution over lower resolution 75
-              Hz fallbacks. All are matched by full
-              <code>desc:</code> identifier (description string up to but not
-              including the trailing portname, per the Hyprland wiki — see
-              <a href="findings.html#F-MONITOR-RULE-APPLY"
-                >F-MONITOR-RULE-APPLY</a
-              >) so cable-swaps between DP ports don't change the layout. The
-              full serial tail is load-bearing because both Acer descriptions
-              share the <code>Acer Technologies XV272U</code> prefix — a panel
-              swap (same model, new EDID serial) silently falls through to the
-              omarchy wildcard, so update the <code>desc:</code> string when
-              that happens. No hot-plug script: Hyprland re-applies
-              <code>monitor =</code> rules on every monitor connect, which is
-              the same matcher behavior that makes omarchy's seeded fallback
-              <code>monitor=,preferred,auto,auto</code> work; the
-              omarchy-shipped <code>omarchy-hyprland-monitor-watch</code>
-              already covers removal recovery. No
-              <code>workspace = N, monitor:…</code> pins — on a
-              <em>fresh session</em>, Hyprland assigns workspace 1 to the
-              leftmost monitor by position (DP-5 at <code>0x0</code>), which is
-              what "primary" means here (Hyprland has no xrandr-style primary
-              concept). One nuance: when these rules first land via
-              <code>hyprctl reload</code> on a running session, the existing
-              workspace→monitor bindings are preserved — workspace 1 stays on
-              whichever monitor it was on, and fully migrates only on next fresh
-              login (or move it now with
-              <code>hyprctl dispatch movecurrentworkspacetomonitor DP-5</code>).
-              <strong>eDP-1 is deliberately not in the overlay</strong>:
-              omarchy's lid-switch handler at
-              <code>default/hypr/bindings/utilities.conf</code> calls
-              <code>omarchy-hyprland-monitor-internal off/on</code>, which
-              writes <code>monitor=eDP-1,disable</code> to
-              <code
-                >~/.local/state/omarchy/toggles/hypr/internal-monitor-disable.conf</code
-              >. Our overlay loads <em>after</em> the toggles (<a
-                href="findings.html#F-HYPR-SEAM"
-                >F-HYPR-SEAM</a
-              >), so an explicit eDP-1 rule here would silently beat the toggle.
-              The wildcard <code>monitor=,preferred,auto,auto</code> already
-              activates eDP-1 at its only supported mode (<code
-                >1920×1200 @ 120 Hz</code
-              >) when the toggle isn't present. Same load-order pattern as
-              <a href="decisions.html#D-LOOKNFEEL">D-LOOKNFEEL</a> but inverted:
-              silence to let the downstream toggle win, instead of re-stating to
-              beat it. <strong>GDK_SCALE intentionally untouched</strong>:
-              Quattro seeds <code>hl.env("GDK_SCALE", …)</code> from a
-              <code>local omarchy_gdk_scale</code> in
-              <code>monitors.lua</code> (stock 2, right for the laptop's
-              13"/2.8K panel), which
-              <code>omarchy-hyprland-monitor-scaling</code> rewrites alongside
-              the monitor scale. <code>GDK_SCALE</code> is process-global on
-              Wayland — there is no per-monitor GTK scaling without per-app
-              launchers — so dropping it to <code>1</code> for the 1440p
-              externals would shrink GTK apps on eDP-1. The compositor scale in
-              our <code>hl.monitor</code> entries is the in-scope correctness
-              step; the GTK-oversize trade on the externals is acceptable until
-              per-app launchers become worth it.
-              <strong>No longer reproduces — both externals sat at 60Hz</strong
-              >: both heads now hold <code>2560×1440@144</code> (verified
-              2026-09-01 on <code>aquamarine 0.14.0-2</code>, kernel
-              <code>7.1.8-arch1-2-ptl</code>).
-              <strong>Cause deliberately not attributed</strong>: PR #346 merged
-              after the <code>v0.14.0</code> tag and there is no evidence the
-              Arch <code>-2</code> pkgrel is more than a rebuild, so the
-              recovery may have come from the kernel side instead. Do not credit
-              aquamarine for it without checking. The history is kept because
-              <a href="findings.html#F-DOCK-MST-SEAM">F-DOCK-MST-SEAM</a> also
-              involves sequential commits, but successful modesets followed by a
-              visible seam do not establish the same root cause as a rejected
-              commit. Historically, since aquamarine 0.14.0 the requested
-              <code>@144</code> never reached the driver: either the kernel
-              rejected the commit (<code
-                >atomic drm request: failed to commit: No space left on
-                device</code
-              >
-              under <code>ATOMIC_ALLOW_MODESET</code>) and both outputs fell
-              back to 60, or aquamarine issued no modeset for the second output
-              at all and dropped the mode silently. Each panel reached 144
-              alone; neither did while the other was enabled. The suspected
-              defect was aquamarine committing connectors one at a time and
-              giving up on the first rejection: drivers that allocate display
-              bandwidth globally refuse a modeset touching one connector while
-              the others stay pinned, even though the same end state commits
-              fine when every head is modeset together.
-              <a href="https://github.com/hyprwm/aquamarine/pull/346"
-                >aquamarine PR #346</a
-              >
-              fixes exactly this by retrying with all heads restated, and was
-              merged two days after the v0.14.0 tag — so v0.14.0 is the one
-              release with the bug and without the fix.
-              <strong
-                >The config deliberately keeps <code>@144</code> on both</strong
-              >: it states the intent, and recovery needed no config change. The
-              upstream diagnosis was not confirmed on Panther Lake /
-              <code>xe</code>; the cited upstream reproductions concern i915 or
-              NVIDIA. If 60Hz recurs, collect fresh evidence rather than
-              assuming the same cause or appending it to
-              <a href="https://github.com/hyprwm/aquamarine/issues/352"
-                >aquamarine #352</a
-              >, which concerns a different pipe-allocation bug. During the
-              original investigation, <code>xe.enable_sagv=0</code> changed
-              nothing, each link trained at 144 alone, and
-              <code>scale = 1</code> behaved identically. The Lua migration (<a
-                href="findings.html#F-LUA"
-                >F-LUA</a
-              >) has since landed: these rules are
-              <code>hl.monitor({…})</code> calls, with the same intended modes.
+              Omarchy 4.6's monitor panel saves mode, position, scale and
+              rotation per physical monitor in
+              <code>~/.local/state/omarchy/monitors/settings</code>, and
+              <code>default/hypr/monitor-settings.lua</code> applies them when
+              the config loads or the monitor arrives. The overlay therefore
+              keeps no monitor rules: it used to hard-code the two home Acer
+              XV272U panels (<code>2560×1440@144</code>, scale
+              <code>1.333333</code>, at <code>0x0</code> and
+              <code>1920x0</code>) and the work Dell U2719DC
+              (<code>2560×1440@59.95</code>, scale <code>1.25</code>), and those
+              rules loaded after the panel and silently overrode it. Set each
+              monitor once in the panel instead. The global-workspace adapter
+              supplies the monitor identities the panel saves under (<a
+                href="#D-GLOBAL-WORKSPACES"
+                >D-GLOBAL-WORKSPACES</a
+              >). <code>~/.config/hypr/monitors.lua</code> stays the user's own
+              file for what the panel does not cover: there, a blanket
+              <code>1.6</code> scale serves the laptop panel and
+              <code>GDK_SCALE=1</code> keeps XWayland apps at their natural
+              size. The laptop deliberately has no saved panel choice, because
+              Omarchy would then round its 1.6 scale into
+              <code>GDK_SCALE=2</code>; docked with saved external choices,
+              Omarchy computes 1 itself. eDP-1 stays under Omarchy's lid and
+              internal-monitor toggles. Re-audited on Omarchy
+              <code>4.6.0-1</code> on 5 December 2026.
             </td>
           </tr>
           <tr id="D-KINESIS-REMAP">
@@ -1361,7 +1258,8 @@
                 is the only one tested by its author on a Samsung Tizen TV. It
                 passes <code>omarchy-plugin-validate</code>, uses no shell API
                 missing from Quattro, and never rewrites monitor rules, so the
-                <code>D-MONITORS</code> layouts stay authoritative.
+                monitor panel's saved choices stay authoritative
+                (<code>D-MONITORS</code>).
                 <code>omarchy-projector-cast</code> was rejected because it
                 forces <code>hl.monitor</code> modes and
                 <code>position = "0x0"</code> by output name, and calls a
