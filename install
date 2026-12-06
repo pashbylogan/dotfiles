@@ -113,23 +113,6 @@ prestow_backup() {
   done
 }
 
-# Print the given package names that are (or are not) installed, one per line,
-# so every add/drop path shares one definition of "pacman already has it".
-# $1 = installed|missing, rest = package names. [D-PKG-REMOVE][D-IDEMPOTENT]
-pkg_filter() {
-  local mode="$1" pkg
-  shift
-  for pkg in "$@"; do
-    if pacman -Qq "$pkg" >/dev/null 2>&1; then
-      [ "$mode" = installed ] && printf '%s\n' "$pkg"
-    else
-      [ "$mode" = missing ] && printf '%s\n' "$pkg"
-    fi
-  done
-  # The loop's last test decides $? otherwise, which set -e would treat as fatal.
-  return 0
-}
-
 # ── prerequisites ────────────────────────────────────────────────────────────
 # Omarchy CLI is preferred over re-implementing package logic [F-CLI][D-ENGINE].
 step "Prerequisites"
@@ -141,32 +124,12 @@ else
   omarchy pkg add stow
 fi
 
-# jq is required by apply_jq_deltas. Ships in omarchy-base, but reconcile in
-# case it was pruned (Remove Preinstalled) or never installed.
-if have jq; then
-  success "jq present"
-else
-  info "installing jq via omarchy"
-  omarchy pkg add jq
-fi
-
-if [ -f packages.txt ]; then
-  mapfile -t PKGS < <(parse_list_file packages.txt)
-  mapfile -t MISSING_PKGS < <(pkg_filter missing "${PKGS[@]}")
-  if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
-    info "installing extras: ${MISSING_PKGS[*]}"
-    omarchy pkg add "${MISSING_PKGS[@]}"
-  fi
-fi
-
-if [ -f packages.aur.txt ]; then
-  mapfile -t AUR_PKGS < <(parse_list_file packages.aur.txt)
-  mapfile -t MISSING_AUR_PKGS < <(pkg_filter missing "${AUR_PKGS[@]}")
-  if [ "${#MISSING_AUR_PKGS[@]}" -gt 0 ]; then
-    info "installing AUR extras: ${MISSING_AUR_PKGS[*]}"
-    omarchy pkg aur add "${MISSING_AUR_PKGS[@]}"
-  fi
-fi
+# Omarchy's package commands skip what is already installed (or absent, for
+# drop) and need no sudo when nothing changes. [D-PKG-REMOVE][D-IDEMPOTENT]
+mapfile -t PKGS < <(parse_list_file packages.txt)
+omarchy pkg add "${PKGS[@]}"
+mapfile -t AUR_PKGS < <(parse_list_file packages.aur.txt)
+omarchy pkg aur add "${AUR_PKGS[@]}"
 
 # AI desktop apps use supported Omarchy installers rather than generic package
 # entries; T3 Code selects the Omarchy theme.
@@ -207,17 +170,10 @@ fi
   die "Ghostty did not become the default — not removing Alacritty"
 success "Ghostty is the default terminal"
 
-if [ -f packages.remove.txt ]; then
-  mapfile -t REMOVE_PKGS < <(parse_list_file packages.remove.txt)
-  mapfile -t INSTALLED_REMOVE_PKGS < <(pkg_filter installed "${REMOVE_PKGS[@]}")
-  if [ "${#INSTALLED_REMOVE_PKGS[@]}" -gt 0 ]; then
-    info "removing unwanted packages: ${INSTALLED_REMOVE_PKGS[*]}"
-    # pacman -Rns refuses reverse-dep conflicts; warn instead of abort. [D-PKG-REMOVE]
-    if ! omarchy pkg drop "${INSTALLED_REMOVE_PKGS[@]}"; then
-      warn "  one or more removes refused (reverse-dep conflict?); continuing"
-    fi
-  fi
-fi
+mapfile -t REMOVE_PKGS < <(parse_list_file packages.remove.txt)
+# pacman -Rns refuses reverse-dep conflicts; warn instead of abort. [D-PKG-REMOVE]
+omarchy pkg drop "${REMOVE_PKGS[@]}" ||
+  warn "one or more removes refused (reverse-dep conflict?); continuing"
 
 # Restore missing retained launchers through Quattro's application lifecycle.
 # The refresh is not per-app — it recopies the whole packaged set and reruns the
@@ -282,31 +238,12 @@ step "Shared coding-agent skills and companion tools"
 python3 -B "$REPO/.github/scripts/agent_skills.py" install
 
 # ── XDG user dirs ────────────────────────────────────────────────────────────
-# Collapse unused Documents/Music and add XDG_PROJECTS_DIR for local scripts. [F-CLI]
+# Collapse unused Documents/Music; xdg-user-dirs already defaults Projects to
+# ~/Projects. [F-CLI]
 step "XDG user dirs"
-# Bootstrap missing xdg-user-dirs so stripped installs still reach stow/blocks.
-if ! have xdg-user-dirs-update; then
-  info "installing xdg-user-dirs via omarchy"
-  omarchy pkg add xdg-user-dirs
-fi
-mkdir -p "$HOME/Projects"
 xdg-user-dirs-update --set DOCUMENTS "$HOME"
 xdg-user-dirs-update --set MUSIC "$HOME"
-xdg_dirs="$HOME/.config/user-dirs.dirs"
-# user-dirs.dirs stores literal $HOME values, matching xdg-user-dirs-update.
-# shellcheck disable=SC2016
-projects_line='XDG_PROJECTS_DIR="$HOME/Projects"'
-if [ -f "$xdg_dirs" ]; then
-  if ! grep -qxF -- "$projects_line" "$xdg_dirs"; then
-    sed -i '/^XDG_PROJECTS_DIR=/d' "$xdg_dirs"
-    printf '%s\n' "$projects_line" >>"$xdg_dirs"
-  fi
-  success "XDG dirs reconciled (Documents/Music -> \$HOME; Projects=\~/Projects)"
-else
-  # A tool no-op here would leave only XDG_PROJECTS_DIR in a new stub, hiding the
-  # missing spec keys; surface the drift instead.
-  warn "skipped XDG reconcile — $xdg_dirs not present (xdg-user-dirs-update silently no-op'd; check /etc/xdg/user-dirs.conf)"
-fi
+success "XDG dirs reconciled (Documents/Music -> \$HOME)"
 
 # ── stow repo-owned files ────────────────────────────────────────────────────
 # Stow only repo-owned namespaces; Omarchy-owned files get managed blocks. [D-DELTA-STORAGE]

@@ -5,11 +5,11 @@
 hl.config({
   input = {
     -- Replaces Omarchy's option string wholesale (kb_options is one scalar, not
-    -- a merged list) while preserving its detected layout. compose:caps and
-    -- shift:both_capslock_cancel are dropped on purpose — they only matter if
+    -- a merged list) while preserving its detected layout. Its Shift+Caps compose
+    -- (omarchy:shift_caps_compose) is dropped on purpose — it only matters if
     -- Caps Lock stays Caps Lock. This also drops the grp:alts_toggle Omarchy
-    -- appends when XKBLAYOUT is non-Latin; harmless here (us), but it would cost
-    -- the Left+Right Alt layout switch on such a machine. [D-CAPS-CTRL]
+    -- appends for non-Latin or multiple layouts; harmless here (us), but it would
+    -- cost the Left+Right Alt layout switch on such a machine. [D-CAPS-CTRL]
     kb_options = "ctrl:nocaps",
   },
 
@@ -87,11 +87,11 @@ o.window(
 -- the workspace-layout toggle conflicts with our overrides. [D-KEYBIND-OVERRIDES]
 hl.unbind("SUPER + ALT + SPACE")
 
--- Static menu routes use supported shell IPC directly, avoiding the menu
--- wrapper and its jq subprocess per keypress. [D-KEYBIND-OVERRIDES]
-o.rebind("SUPER + D", "Omarchy menu", [[omarchy-shell shell toggle omarchy.menu '{"menu":"root"}']])
-o.rebind("SUPER + SPACE", "Apps menu", [[omarchy-shell shell toggle omarchy.menu '{"menu":"apps"}']])
-o.rebind("SUPER + I", "Show keybindings", "omarchy-menu-keybindings")
+-- Menu and panel tables reach the shell through its global shortcuts, so a
+-- keypress spawns nothing. [D-KEYBIND-OVERRIDES]
+o.rebind("SUPER + D", "Omarchy menu", { menu = "root" })
+o.rebind("SUPER + SPACE", "Apps menu", { menu = "apps" })
+o.rebind("SUPER + I", "Show keybindings", { menu = "learn.keybindings" })
 
 o.rebind("SUPER + H", "Focus on left window", hl.dsp.focus({ direction = "l" }))
 o.rebind("SUPER + J", "Focus on below window", hl.dsp.focus({ direction = "d" }))
@@ -114,8 +114,4 @@ o.rebind(
 o.rebind("SUPER + SHIFT + S", "Screenshot", "omarchy-capture-screenshot")
 
 -- Kinesis Calc sends F14 (evdev 184; X keycode 192). [D-KINESIS-REMAP]
-o.rebind(
-  "code:192",
-  "Clipboard history",
-  "omarchy-shell shell toggle omarchy.clipboard"
-)
+o.rebind("code:192", "Clipboard history", { panel = "omarchy.clipboard" })

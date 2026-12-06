@@ -387,7 +387,6 @@ check_xdg XDG_DOCUMENTS_DIR '$HOME/'
 # shellcheck disable=SC2016
 check_xdg XDG_MUSIC_DIR '$HOME/'
 # shellcheck disable=SC2016
-check_xdg XDG_PROJECTS_DIR '$HOME/Projects'
 
 # [D-STARSHIP-VENV]
 STARSHIP_TOML="$HOME/.config/starship.toml"
