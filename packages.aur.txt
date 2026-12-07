@@ -3,7 +3,6 @@
 
 # JetBrains Toolbox owns IDE updates/version pinning better than AUR IDE packages.
 jetbrains-toolbox
-postman-bin            # API client — AUR-only on Arch (official prebuilt binary; no repo/omarchy pkg)
 
 # Coding agents stay out of both manifests: Omarchy installs them as packages
 # from Install > AI. T3 Code uses Omarchy's self-updating AppImage installer.
