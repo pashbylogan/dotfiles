@@ -89,6 +89,10 @@ o.window(
 -- and Menu > Appearance > Menu Bar still hides it. [D-KEYBIND-OVERRIDES]
 hl.unbind("SUPER + ALT + SPACE")
 hl.unbind("SUPER + SHIFT + SPACE")
+-- SUPER+L is reclaimed below; remove the other stock layout cycle shortcuts.
+-- [D-KEYBIND-OVERRIDES]
+hl.unbind("SUPER + ALT + L")
+hl.unbind("XF86Display")
 
 -- Menu and panel tables reach the shell through its global shortcuts, so a
 -- keypress spawns nothing. [D-KEYBIND-OVERRIDES]

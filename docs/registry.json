@@ -244,7 +244,7 @@
     },
     {
       "id": "D-KEYBIND-OVERRIDES",
-      "title": "Personal keybindings live in the reloadable Hypr Lua module; fixed menu routes use direct shell IPC, SUPER+SPACE opens Apps, and the workspace-layout toggle has no hotkey",
+      "title": "Personal keybindings live in the reloadable Hypr Lua module; fixed menu routes use direct shell IPC, SUPER+SPACE opens Apps, and all stock workspace-layout cycling shortcuts are removed or repurposed",
       "canonical": "decisions.html#D-KEYBIND-OVERRIDES",
       "appears_in": [],
       "code_paths": ["hypr/.config/hypr/dotfiles.lua"],
@@ -284,7 +284,7 @@
     },
     {
       "id": "D-QUICKSHELL-DELTAS",
-      "title": "Use stock omarchy.workspaces after the menu via native bar commands; the old clone is retired; keep mutable shell config unstowed",
+      "title": "Use stock omarchy.workspaces after the menu and disable the app dock via native commands; the old clone is retired; keep mutable shell config unstowed",
       "canonical": "decisions.html#D-QUICKSHELL-DELTAS",
       "appears_in": ["architecture.html"],
       "code_paths": ["install", ".github/scripts/verify.sh"],

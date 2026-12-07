@@ -10,6 +10,7 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[2]
 VERIFY = (REPO / '.github/scripts/verify.sh').read_text()
+DOCK_CHECK = 'if [ "$(omarchy dock visibility 2>/dev/null)" = off ]; then'
 
 
 def section(text, start, end):
@@ -52,12 +53,20 @@ class OmarchyAlignmentTests(unittest.TestCase):
         shell.parent.mkdir(parents=True)
         layout = {'left': [{'id': 'omarchy.menu'}, {'id': 'omarchy.workspaces'}],
                   'centerBegin': [], 'center': [], 'centerEnd': [], 'right': [], 'tray': []}
-        body = section(VERIFY, 'SHELL_JSON=', '\n# Git checkout,')
+        body = section(VERIFY, 'SHELL_JSON=', '\n' + DOCK_CHECK)
         shell.write_text(json.dumps({'bar': {'layout': layout}}))
         self.assertEqual(self.run_shell(body).strip(), 'PASS')
         layout['centerEnd'].append({'id': 'omarchy.workspaces'})
         shell.write_text(json.dumps({'bar': {'layout': layout}}))
         self.assertEqual(self.run_shell(body).strip(), 'MISS')
+
+    def test_dock_must_be_off(self):
+        body = section(VERIFY, DOCK_CHECK, '\n# Git checkout,')
+        for visibility, expected in [('off', 'PASS'), ('hidden', 'MISS'), ('error', 'MISS')]:
+            with self.subTest(visibility=visibility):
+                stub = ('omarchy() { [[ "$*" == "dock visibility" ]] || return 2; '
+                        f'[[ {visibility} != error ]] && echo {visibility}; }}\n')
+                self.assertEqual(self.run_shell(stub + body).strip(), expected)
 
 
 if __name__ == '__main__':

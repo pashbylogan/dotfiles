@@ -217,8 +217,8 @@ else
   skip "live Hyprland values (session unavailable)"
 fi
 
-# The bar layout is converged by Quattro's `omarchy bar` CLI, which owns the
-# mechanism, so assert only the desired end state here. [D-QUICKSHELL-DELTAS]
+# Omarchy's CLI owns shell convergence; verify only the desired end state.
+# [D-QUICKSHELL-DELTAS]
 SHELL_JSON="$HOME/.config/omarchy/shell.json"
 if [ ! -f "$SHELL_JSON" ]; then
   miss "$(pretty "$SHELL_JSON") missing — re-run ./install"
@@ -233,6 +233,11 @@ elif jq -e '
   pass "stock workspaces widget placed after the menu"
 else
   miss "Quickshell bar layout drifted — re-run ./install"
+fi
+if [ "$(omarchy dock visibility 2>/dev/null)" = off ]; then
+  pass "Omarchy dock disabled"
+else
+  miss "Omarchy dock visibility is not off or could not be read — re-run ./install"
 fi
 # Git checkout, not a copy, or `omarchy plugin update` has nothing to pull.
 # [D-WIRELESS-DISPLAY]

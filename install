@@ -403,13 +403,18 @@ unset STARSHIP_TOML
 # return 0 even when they gave up (they retry ~3s, then complain on stderr), so
 # gate once and say so instead of claiming a convergence that did not happen.
 if ! omarchy-shell shell ping >/dev/null 2>&1; then
-  warn "omarchy-shell is not running — bar layout and plugins not converged; re-run ./install from a session"
+  warn "omarchy-shell is not running — bar layout, dock and plugins not converged; re-run ./install from a session"
 else
   # Unlike `put`, `move` also repairs a widget dragged into another section.
   if omarchy bar move omarchy.workspaces --section left --after omarchy.menu >/dev/null 2>&1; then
     success "Quickshell bar layout converged"
   else
     warn "could not place omarchy.workspaces — check 'omarchy plugin list'"
+  fi
+  if [ "$(omarchy dock visibility 2>/dev/null)" = off ] || omarchy dock visibility off >/dev/null; then
+    success "Omarchy dock disabled"
+  else
+    warn "could not disable the Omarchy dock — check 'omarchy dock visibility'"
   fi
   # Third-party plugin stays Omarchy's git checkout, not Stow, so `plugin update`
   # keeps its diff review. Added once; enable state and placement are then the
