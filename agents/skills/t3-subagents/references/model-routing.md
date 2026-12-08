@@ -14,7 +14,7 @@ shared instructions. Apply the target-selection rules in `../SKILL.md`.
 | --- | --- | --- | --- | --- |
 | Bounded worker | Narrow search, extraction, checkable summary, log triage | `opencode` / `opencode/deepseek-v4.1-flash-free` | No explicit reasoning override; clear incompatible inherited options | Existing default; not locally benchmarked. See `free-models.md` for privacy eligibility. |
 | Standard implementer | Scoped change, tests, straightforward debugging with acceptance checks | `pi` / `openai/gpt-6.1-terra` | Lowest sufficient supported effort, starting at `low` if available | Candidate default; not locally validated. |
-| Deep reasoner | Architecture, API shape, hard debugging, conflicting evidence, unverified or high-consequence judgment | `pi` / `openai/gpt-6.1-sol` | `medium` if supported; raise to `high` when depth warrants it | Strong-model baseline, not a measured winner. |
+| Deep reasoner | Architecture, API shape, hard debugging, conflicting evidence, unverified or high-consequence judgment | `pi` / `openai/gpt-6.2-sol` | `medium` if supported; raise to `high` when depth warrants it | Strong-model baseline, not a measured winner. |
 | Independent reviewer | Correctness or design review | Deep-reasoner selection above | Same as deep reasoner | Consider a different capable model only with evidence of useful independent judgment and within runtime/request constraints. |
 | Visual specialist | Screenshot reasoning or computer-use tasks | Standard-implementer selection above, only with required runtime tools | Lowest sufficient supported effort | Deep reasoner only if it supports the needed modality/tools; otherwise report the limitation. Candidate, not locally validated. |
 
