@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import unittest
 
 from agent_sources import REPO, check_updates, validate_sources
@@ -32,7 +33,8 @@ class AgentSourcesTests(unittest.TestCase):
     def test_tool_pin_drift_rejected(self):
         repo = self.fixture()
         recipe = repo / 'agents/tools/pyproject.toml'
-        recipe.write_text(recipe.read_text().replace('6fd92c4c9bcc56efb64a2f8743d5a2993bcfd42d', '0' * 40))
+        pin = tomllib.loads((repo / 'agents/sources.toml').read_text())['tools']['crapper']['commit']
+        recipe.write_text(recipe.read_text().replace(pin, '0' * 40))
         with self.assertRaisesRegex(ValueError, 'Tool recipe differs'):
             validate_sources(repo)
 

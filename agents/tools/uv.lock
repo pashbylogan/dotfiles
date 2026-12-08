@@ -14,7 +14,7 @@ wheels = [
 [[package]]
 name = "crapper"
 version = "0.1.0"
-source = { git = "https://github.com/unclebob/crapper.git?rev=6fd92c4c9bcc56efb64a2f8743d5a2993bcfd42d#6fd92c4c9bcc56efb64a2f8743d5a2993bcfd42d" }
+source = { git = "https://github.com/unclebob/crapper.git?rev=fdd0c01387e4211c74b23c2cdd11c06d90883838#fdd0c01387e4211c74b23c2cdd11c06d90883838" }
 dependencies = [
     { name = "tree-sitter" },
     { name = "tree-sitter-language-pack" },
@@ -23,7 +23,7 @@ dependencies = [
 [[package]]
 name = "dryer"
 version = "0.1.0"
-source = { git = "https://github.com/unclebob/dryer.git?rev=66ff6d21a42c04afcad89c78a80066176d1294b0#66ff6d21a42c04afcad89c78a80066176d1294b0" }
+source = { git = "https://github.com/unclebob/dryer.git?rev=ad371d460854b937039410d2c3889a4da94a753a#ad371d460854b937039410d2c3889a4da94a753a" }
 dependencies = [
     { name = "tree-sitter" },
     { name = "tree-sitter-language-pack" },
@@ -41,7 +41,7 @@ wheels = [
 [[package]]
 name = "mutator"
 version = "0.1.0"
-source = { git = "https://github.com/unclebob/mutator.git?rev=a5a0cb803b66e0cdb8bf471b3b08af701d424a41#a5a0cb803b66e0cdb8bf471b3b08af701d424a41" }
+source = { git = "https://github.com/unclebob/mutator.git?rev=264dc965fa79b60942018143e7e323b517635a69#264dc965fa79b60942018143e7e323b517635a69" }
 dependencies = [
     { name = "tree-sitter" },
     { name = "tree-sitter-language-pack" },
@@ -140,9 +140,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "crapper", git = "https://github.com/unclebob/crapper.git?rev=6fd92c4c9bcc56efb64a2f8743d5a2993bcfd42d" },
-    { name = "dryer", git = "https://github.com/unclebob/dryer.git?rev=66ff6d21a42c04afcad89c78a80066176d1294b0" },
-    { name = "mutator", git = "https://github.com/unclebob/mutator.git?rev=a5a0cb803b66e0cdb8bf471b3b08af701d424a41" },
+    { name = "crapper", git = "https://github.com/unclebob/crapper.git?rev=fdd0c01387e4211c74b23c2cdd11c06d90883838" },
+    { name = "dryer", git = "https://github.com/unclebob/dryer.git?rev=ad371d460854b937039410d2c3889a4da94a753a" },
+    { name = "mutator", git = "https://github.com/unclebob/mutator.git?rev=264dc965fa79b60942018143e7e323b517635a69" },
 ]
 
 [package.metadata.requires-dev]

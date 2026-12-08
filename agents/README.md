@@ -132,7 +132,7 @@ inventory, vendored hashes and agreement with tool pins in both pyproject and
 uv.lock. The pyproject remains uv's dependency input; validation prevents the
 provenance manifest and executable recipe from silently diverging.
 
-- `ub-mode` is vendored unchanged; upstream supplied no license file at the pin.
+- `ub-mode` is vendored unchanged, with its MIT license.
 - `ub-tools` is one locally authored skill holding crapper/dryer/mutator usage
   notes under `references/<tool>/` (one listing entry instead of three), with upstream
   README/license references; their executable repositories are pinned separately.

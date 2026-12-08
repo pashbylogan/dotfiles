@@ -138,7 +138,7 @@ shared `~/.agents/AGENTS.md` guidance.
 To select Pi for Omarchy's agent shortcut, use Omarchy menu → Setup → Defaults
 → Agent → Pi. Authentication and session state stay local to the machine.
 
-The `agents/harnesses/pi/` overlay sets the default model to `openai/gpt-6.1-sol`.
+The `agents/harnesses/pi/` overlay sets the default model to `openai/gpt-6.2-sol`.
 Omarchy's `web_search` uses keyless Exa unless `SEARXNG_URL`, `TAVILY_API_KEY`,
 `BRAVE_API_KEY` or `EXA_API_KEY` selects another backend; `web_fetch` fetches
 pages directly and returns Markdown, images, and PDF text via local `pdftotext`.

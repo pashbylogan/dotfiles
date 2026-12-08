@@ -5,12 +5,13 @@ version = 1
 kind = "vendored"
 repository = "https://github.com/unclebob/ub-mode.git"
 ref = "HEAD"
-commit = "57a8bdd28e45ed41900ace0bafa2ff76dd9ed70f"
+commit = "3da62bf3fcfd2034de41f30d920d2739e566171f"
 subpath = "."
-license = "No license file supplied by upstream at this revision"
+license = "MIT"
 [skills.ub-mode.sha256]
 "SKILL.md" = "4120873db2e3681ea9b7de4d7105fc9d3406657c9ada91ce77b9b3c4962f3202"
 "README.md" = "1c8e56902f538453bb79674193e632bb1076624bcde0a00516d97410a18a6bd9"
+"LICENSE" = "cf496364b10d049ba2b04ac4c04f29ab1a34b54be96209cb32666fac9eba6bf3"
 
 [skills.ub-tools]
 kind = "local"
@@ -31,17 +32,17 @@ reference = "User-supplied hill-climb.skill archive; installed unchanged with ex
 [tools.crapper]
 repository = "https://github.com/unclebob/crapper.git"
 ref = "HEAD"
-commit = "6fd92c4c9bcc56efb64a2f8743d5a2993bcfd42d"
+commit = "fdd0c01387e4211c74b23c2cdd11c06d90883838"
 license = "0BSD"
 [tools.dryer]
 repository = "https://github.com/unclebob/dryer.git"
 ref = "HEAD"
-commit = "66ff6d21a42c04afcad89c78a80066176d1294b0"
+commit = "ad371d460854b937039410d2c3889a4da94a753a"
 license = "0BSD"
 [tools.mutator]
 repository = "https://github.com/unclebob/mutator.git"
 ref = "HEAD"
-commit = "a5a0cb803b66e0cdb8bf471b3b08af701d424a41"
+commit = "264dc965fa79b60942018143e7e323b517635a69"
 license = "0BSD"
 
 # Omarchy's Pi package (web_search, web_fetch, backdrop, footer) for hosts without
