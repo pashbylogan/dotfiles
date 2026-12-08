@@ -14,3 +14,4 @@
 | .statusLine = { "type": "command", "command": "bash ~/.claude/statusline-command.sh" }
 | .feedbackDrafts = "off"
 | .feedbackSurveyRate = 0
+| .outputStyle = "Plain"

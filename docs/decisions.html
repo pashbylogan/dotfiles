@@ -1560,8 +1560,13 @@
               <code>teammateMode</code> is rewritten by <code>/config</code>'s
               picker exactly like <code>model</code> — because neither has a
               reset migration today; they stay until one appears rather than
-              being dropped on speculation. <code>verify.sh</code> link-checks
-              the script and confirms the settings overlay landed.
+              being dropped on speculation. The Plain output style
+              (<code>.claude/output-styles/plain.md</code>) is stowed the same
+              way, since Claude Code only reads it, and the delta selects it
+              with <code>.outputStyle</code>. A project's own
+              <code>outputStyle</code> setting still overrides it.
+              <code>verify.sh</code> link-checks the script and the style and
+              confirms the settings overlay landed.
             </td>
             <td>
               <strong>Tool-rewritten JSON gets a delta, not a symlink.</strong>

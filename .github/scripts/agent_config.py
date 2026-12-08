@@ -19,6 +19,7 @@ LINKS = ('.pi/agent/AGENTS.md', '.codex/AGENTS.md',
          '.claude/CLAUDE.md', '.config/opencode/AGENTS.md')
 STATIC = {
     '.claude/statusline-command.sh': 'claude/.claude/statusline-command.sh',
+    '.claude/output-styles/plain.md': 'claude/.claude/output-styles/plain.md',
 }
 
 

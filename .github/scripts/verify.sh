@@ -104,6 +104,7 @@ check_link "$HOME/.config/dotfiles/nvim-plugins.lua"
 check_link "$HOME/.ssh/config"
 check_link "$HOME/.config/tmux/local.conf"
 check_link "$HOME/.claude/statusline-command.sh"
+check_link "$HOME/.claude/output-styles/plain.md"
 check_link "$HOME/.config/omarchy/backgrounds/tokyo-night/humpback.jpg"
 
 # The hypr.* namespace is purged by Quattro on reload; dotfiles.* is not.
