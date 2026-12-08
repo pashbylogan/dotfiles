@@ -136,9 +136,8 @@ provenance manifest and executable recipe from silently diverging.
 - `ub-tools` is one locally authored skill holding crapper/dryer/mutator usage
   notes under `references/<tool>/` (one listing entry instead of three), with upstream
   README/license references; their executable repositories are pinned separately.
-- `simplify` mirrors Claude Code 2.1.314's native `/simplify` prompt word for word.
-  Its provenance lists the only deviations: host-neutral subagent wording, the
-  merged inline fallback, and leaving it out of Claude's own skills root.
+- `simplify` runs Claude Code's native `/simplify` in a T3 subagent on the Claude
+  provider, and is left out of Claude's own skills root.
 - `uml-viewer` remains optional and is not installed.
 
 `make check-agent-updates` resolves the explicitly declared upstream refs with
@@ -155,7 +154,7 @@ To update:
 3. For tools, update both `sources.toml` and `tools/pyproject.toml`, then run
    `uv lock --project agents/tools`; use `--upgrade` only for a deliberate
    transitive dependency refresh. Refresh bundled README/licenses as needed.
-4. For local skills, edit locally; simplify's reference-release review is manual.
+4. For local skills, edit locally.
 5. Run `make ci`, `make agents`, and `make verify-agents`, then commit source,
    manifest, lockfile, docs and tests together in dotfiles. No automatic push.
 

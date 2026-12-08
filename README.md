@@ -197,11 +197,11 @@ source repository. The optional UML viewer is not installed. Codex and Pi use
 `~/.agents/skills/` directly; OpenCode retains compatibility copies until the
 installed version's shared-root discovery is positively verified.
 
-Ask another agent to use `simplify` (Pi: `/skill:simplify [target or focus]`) to
-review changes from four cleanup angles in parallel, deduplicate findings, and
-apply behavior-preserving fixes. If subagents are unavailable, it covers all
-four angles inline and reports the fallback. Claude Code keeps its native
-`/simplify`; no competing personal skill is installed there.
+Ask another agent to use `simplify` (Pi: `/skill:simplify [target or focus]`)
+and it runs Claude Code's native `/simplify` in a T3 subagent on the same
+checkout, then relays what was fixed. Outside T3 it runs `claude -p` directly.
+Claude Code keeps its native `/simplify`; no competing personal skill is
+installed there.
 
 ### T3 Code
 
