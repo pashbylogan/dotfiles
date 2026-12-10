@@ -1,13 +1,15 @@
 [project]
 name = "unclebob-quality-tools"
 version = "0.1.0"
-description = "Machine-local, pinned ub-mode companion tools"
-requires-python = ">=3.12,<3.13"
+description = "Machine-local ub-mode companion tools"
+requires-python = ">=3.12"
 dependencies = [
-  "crapper @ git+https://github.com/unclebob/crapper.git@fdd0c01387e4211c74b23c2cdd11c06d90883838",
-  "dryer @ git+https://github.com/unclebob/dryer.git@ad371d460854b937039410d2c3889a4da94a753a",
-  "mutator @ git+https://github.com/unclebob/mutator.git@264dc965fa79b60942018143e7e323b517635a69",
+  "crapper @ git+https://github.com/unclebob/crapper.git",
+  "dryer @ git+https://github.com/unclebob/dryer.git",
+  "mutator @ git+https://github.com/unclebob/mutator.git",
+  # Crapper and dryer still import module-level download() and get_parser().
+  "tree-sitter-language-pack<2",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<10"]
+dev = ["pytest"]

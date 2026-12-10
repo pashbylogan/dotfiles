@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy repo-owned skill copies and an isolated, locked CLI environment. [D-AGENT-SKILLS]"""
+"""Deploy managed skill copies and an isolated CLI environment. [D-AGENT-SKILLS]"""
 import argparse
 from contextlib import contextmanager
 import fcntl
@@ -78,13 +78,18 @@ class Deployment:
             raise ValueError(f'Unsupported ownership manifest: {self.state}')
         return data['skills']
 
-    def plan(self):
+    def plan(self, upstream=None):
         previous = self.records()
         result = []
         for source in sorted(self.sources.iterdir()):
-            if not (source / 'SKILL.md').is_file():
-                raise ValueError(f'Missing SKILL.md: {source}')
-            desired = digest(source)
+            staged, desired = source, None
+            if (source / 'upstream.url').is_file():
+                # Offline verification uses the last installed receipt, not a remote query.
+                staged = upstream / source.name if upstream else None
+            if staged:
+                if not (staged / 'SKILL.md').is_file():
+                    raise ValueError(f'Missing SKILL.md: {staged}')
+                desired = digest(staged)
             for root in ROOTS:
                 # Preserve Claude's bundled command and its native invocation semantics.
                 if root == '.claude/skills' and source.name == 'simplify':
@@ -96,8 +101,17 @@ class Deployment:
                     current = digest(destination)
                     if current not in (desired, previous.get(relative)):
                         raise ValueError(f'Local edits/unmanaged skill: {destination}; save and resolve first')
-                result.append((source, destination, relative, desired))
+                result.append((staged, destination, relative, desired or previous.get(relative)))
         return result
+
+    def fetch_skills(self, stage):
+        for remote in sorted(self.sources.glob('*/upstream.url')):
+            url = remote.read_text().strip()
+            if not url.startswith('https://'):
+                raise ValueError(f'Expected an HTTPS upstream URL: {remote}')
+            target = stage / remote.parent.name
+            subprocess.run(['git', 'clone', '--depth', '1', '--', url, str(target)], check=True, timeout=60)
+            shutil.rmtree(target / '.git')
 
     def links(self):
         result = []
@@ -113,8 +127,8 @@ class Deployment:
 
     def recipe_hash(self):
         sha = hashlib.sha256()
-        for name in ('pyproject.toml', 'uv.lock', '.python-version'):
-            sha.update(name.encode() + b'\0' + (self.recipe / name).read_bytes())
+        for path in [self.recipe / 'pyproject.toml', *sorted(self.sources.glob('*/upstream.url'))]:
+            sha.update(str(path.relative_to(self.repo)).encode() + b'\0' + path.read_bytes())
         return sha.hexdigest()
 
     def copy_skills(self, plan):
@@ -139,15 +153,27 @@ class Deployment:
             atomic_json(self.state, {'version': 1, 'skills': records})
 
     def install(self):
-        plan = self.plan()  # Refuse all known conflicts before touching runtime or skills.
+        self.plan()  # Refuse local edits before touching the environment or skill copies.
         links = self.links()
         real_parents(self.runtime / '.venv', self.home)
         env = {**os.environ, 'UV_PROJECT_ENVIRONMENT': str(self.runtime / '.venv'),
                'PYTHONDONTWRITEBYTECODE': '1'}
-        subprocess.run(['uv', 'sync', '--project', str(self.recipe), '--locked'], env=env, check=True)
-        subprocess.run([str(self.runtime / '.venv/bin/pytest'), '-q', '-p', 'no:cacheprovider',
-                        str(self.recipe / 'tests')], env=env, check=True)
-        self.copy_skills(plan)
+        # uv writes a resolution lock into scratch, never into the repo.
+        with tempfile.TemporaryDirectory(prefix='dotfiles-agents-') as directory:
+            stage = Path(directory)
+            self.fetch_skills(stage)
+            plan = self.plan(stage)
+            shutil.copyfile(self.recipe / 'pyproject.toml', stage / 'pyproject.toml')
+            candidate = stage / '.venv'
+            staged_env = {**env, 'UV_PROJECT_ENVIRONMENT': str(candidate)}
+            sync = ['uv', 'sync', '--project', str(stage)]
+            subprocess.run([*sync, '--upgrade'], env=staged_env, check=True)
+            subprocess.run([str(candidate / 'bin/pytest'), '-q', '-p', 'no:cacheprovider',
+                            str(self.recipe / 'tests')], env=staged_env, check=True)
+            # Apply only a resolution that passed the CLI smoke tests.
+            subprocess.run([*sync, '--frozen', '--python', str((candidate / 'bin/python').resolve())],
+                           env=env, check=True)
+            self.copy_skills(plan)
         for link, target in links:
             link.parent.mkdir(parents=True, exist_ok=True)
             if not link.is_symlink():
@@ -187,14 +213,12 @@ def main():
     args = parser.parse_args()
     deployment = Deployment()
     try:
-        from agent_sources import validate_sources
-        validate_sources()
         if args.action == 'install':
             with install_lock(deployment.home):
                 deployment.install()
         else:
             deployment.verify()
-    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f'Agent skills: {error}\n')
 
 

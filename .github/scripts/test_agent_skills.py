@@ -138,18 +138,23 @@ class SkillDeploymentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'executable'):
             self.deploy.links()
 
-    def test_runtime_failure_does_not_publish_skills(self):
-        with patch.object(module.subprocess, 'run', side_effect=OSError('uv failed')):
-            with self.assertRaisesRegex(OSError, 'uv failed'):
+    def test_failed_candidate_smoke_tests_never_touch_live_runtime(self):
+        self.deploy.recipe.mkdir(parents=True)
+        (self.deploy.recipe / 'pyproject.toml').write_text('rolling dependencies')
+        with patch.object(module.subprocess, 'run', side_effect=[None, OSError('pytest failed')]) as run:
+            with self.assertRaisesRegex(OSError, 'pytest failed'):
                 self.deploy.install()
+        self.assertEqual(run.call_count, 2)
+        for call in run.call_args_list:
+            self.assertNotEqual(call.kwargs['env']['UV_PROJECT_ENVIRONMENT'], str(self.deploy.runtime / '.venv'))
         self.assertFalse(self.dest.exists())
         self.assertFalse(self.deploy.state.exists())
 
     def test_verify_success_and_recipe_drift(self):
         self.install_copies()
         self.deploy.recipe.mkdir(parents=True)
-        for name in ('pyproject.toml', 'uv.lock', '.python-version'):
-            (self.deploy.recipe / name).write_text('pinned')
+        recipe = self.deploy.recipe / 'pyproject.toml'
+        recipe.write_text('rolling dependencies')
         for link, target in self.deploy.links():
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text('#!/bin/sh\nexit 0\n')
@@ -159,9 +164,31 @@ class SkillDeploymentTests(unittest.TestCase):
         receipt = self.deploy.runtime / '.dotfiles-recipe.sha256'
         receipt.write_text(self.deploy.recipe_hash() + '\n')
         self.deploy.verify()
-        (self.deploy.recipe / 'uv.lock').write_text('changed')
+        recipe.write_text('changed')
         with self.assertRaisesRegex(ValueError, 'recipe changed'):
             self.deploy.verify()
+
+    def test_upstream_skill_refresh_uses_latest_checkout_and_local_receipt(self):
+        (self.source / 'SKILL.md').unlink()
+        (self.source / 'upstream.url').write_text('https://example.test/demo.git\n')
+        stage = self.root / 'upstream'
+        stage.mkdir()
+
+        def clone(args, **kwargs):
+            self.assertEqual(args[:6], ['git', 'clone', '--depth', '1', '--', 'https://example.test/demo.git'])
+            target = Path(args[-1])
+            (target / '.git').mkdir(parents=True)
+            (target / 'SKILL.md').write_text('upstream skill')
+
+        with patch.object(module.subprocess, 'run', side_effect=clone):
+            self.deploy.fetch_skills(stage)
+        self.deploy.copy_skills(self.deploy.plan(stage))
+        self.assertEqual((self.dest / 'SKILL.md').read_text(), 'upstream skill')
+        self.assertFalse((self.dest / '.git').exists())
+        self.assertEqual(self.deploy.plan()[0][-1], module.digest(self.dest))
+        (self.dest / 'SKILL.md').write_text('local edit')
+        with self.assertRaisesRegex(ValueError, 'Local edits'):
+            self.deploy.plan(stage)
 
     def test_verify_is_read_only_on_missing_install(self):
         before = sorted(str(p.relative_to(self.home)) for p in self.home.rglob('*'))

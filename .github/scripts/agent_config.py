@@ -10,7 +10,12 @@ import shutil
 import subprocess
 
 from agent_skills import REPO, atomic_json, atomic_write, install_lock, real_parents
-from agent_sources import validate_sources
+
+OMARCHY_REPO = 'https://github.com/omacom/omarchy.git'
+OMARCHY_SUBPATH = 'default/agents/pi'
+SOL_SOURCE = 'git:github.com/NVlabs/SoL-Pi'
+# Native npm hydration rewrites the lockfile, not extension source.
+SOL_LOCK = ':(exclude)package-lock.json'
 
 # Omarchy 4.6's shared rules file; each harness entry point links to it, the
 # layout `omarchy agent instructions` creates, so that command finds nothing to do.
@@ -30,7 +35,7 @@ def relink(link, target):
 
 
 class PiConfig:
-    """Converge owned deltas/pins, never credentials or sessions. [D-PI-WEB]"""
+    """Converge owned deltas and packages, never credentials or sessions. [D-PI-WEB]"""
 
     def __init__(self, repo=REPO, home=None):
         self.repo = Path(repo)
@@ -40,13 +45,10 @@ class PiConfig:
         self.filters = self.repo / 'agents/harnesses/pi'
         self.files = {self.settings: 'settings', self.agent / 'sol-pi.json': 'sol-pi'}
         self.env = {**os.environ, 'HOME': str(self.home)}
-        # Omarchy hosts link their own Pi package; elsewhere use its pinned source.
-        self.omarchy = Path(os.environ.get('OMARCHY_PATH') or '/usr/share/omarchy') / 'default/agents/pi'
+        self.omarchy = Path(os.environ.get('OMARCHY_PATH') or '/usr/share/omarchy') / OMARCHY_SUBPATH
         self.link = self.agent / 'extensions/omarchy'
         self.checkout = self.home / '.local/share/dotfiles/omarchy'
-
-    def pin(self):
-        return dict(validate_sources(self.repo))['pi/omarchy']
+        self.release = self.checkout / OMARCHY_SUBPATH
 
     def desired(self, value, delta):
         result = subprocess.run(
@@ -74,57 +76,56 @@ class PiConfig:
             raise ValueError(f'Pi extension folder of your own wins over Omarchy\'s: {self.link}')
         return result
 
-    def sources(self):
-        return self.desired({}, 'settings')['packages']
-
-    def installed(self, source):
-        if source.startswith('git:github.com/NVlabs/SoL-Pi@'):
-            root = self.agent / 'git/github.com/NVlabs/SoL-Pi'
-            return (root / 'src/sol-pi/index.ts').is_file() and \
-                self.git_at(root, source.rsplit('@', 1)[1], ':(exclude)package-lock.json')
-        raise ValueError(f'Unsupported owned Pi source: {source}')
+    @property
+    def sol_checkout(self):
+        return self.agent / 'git/github.com/NVlabs/SoL-Pi'
 
     @staticmethod
-    def git_at(root, commit, *exclude):
+    def clean_checkout(root, *exclude):
         if not (root / '.git').exists():
             return False
-        head = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'],
-                              text=True, capture_output=True)
-        if head.returncode or head.stdout.strip() != commit:
-            return False
-        # Native npm hydration rewrites Sol-pi's lock; tracked source edits still fail.
         status = subprocess.run(['git', '-C', str(root), 'status', '--porcelain',
                                  '--untracked-files=no', '--', '.', *exclude],
                                 text=True, capture_output=True)
         return status.returncode == 0 and not status.stdout.strip()
 
-    def omarchy_current(self, pin):
-        target = (self.checkout / pin['subpath']).resolve()
-        return self.git_at(self.checkout, pin['commit']) and \
-            self.link.is_symlink() and self.link.resolve() == target
+    def sol_installed(self):
+        return (self.sol_checkout / 'src/sol-pi/index.ts').is_file() and \
+            self.clean_checkout(self.sol_checkout, SOL_LOCK)
+
+    def omarchy_current(self):
+        return self.release.is_dir() and self.clean_checkout(self.checkout) and \
+            self.link.is_symlink() and self.link.resolve() == self.release
 
     def omarchy_package(self):
-        """Link Omarchy's Pi package, from a pinned checkout without Omarchy. [D-PI-WEB]"""
+        """Use the system package or fetch the latest stable release. [D-PI-WEB]"""
         if self.omarchy.is_dir():
-            # Omarchy links it only in migrations; restore a missing or dangling
-            # link, never a folder of the user's own.
-            if not self.link.exists():
+            # Preserve user-owned folders and any other valid local extension.
+            if not self.link.exists() or (self.link.is_symlink() and
+                    self.link.resolve() == self.release):
                 relink(self.link, self.omarchy)
             return
-        pin = self.pin()
-        if self.omarchy_current(pin):
-            return
+        exists = (self.checkout / '.git').exists()
+        if exists and not self.clean_checkout(self.checkout):
+            raise ValueError(f'Local edits in Omarchy checkout: {self.checkout}')
+        tags = subprocess.check_output(
+            ['git', 'ls-remote', '--refs', '--tags', '--sort=-version:refname', OMARCHY_REPO, 'v*'],
+            env=self.env, text=True, timeout=30)
+        tag = next((ref for _, ref in (row.split() for row in tags.splitlines())
+                    if re.fullmatch(r'refs/tags/v\d+\.\d+\.\d+', ref)), None)
+        if tag is None:
+            raise ValueError('No stable Omarchy release tag found')
         git = ['git', '-C', str(self.checkout)]
-        if not (self.checkout / '.git').exists():
+        if not exists:
             self.checkout.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run(['git', 'clone', '--depth', '1', '--filter=blob:none', '--no-checkout', '--sparse',
-                            pin['repository'], str(self.checkout)], env=self.env, check=True)
-            subprocess.run([*git, 'sparse-checkout', 'set', pin['subpath']], env=self.env, check=True)
-        if not self.git_at(self.checkout, pin['commit']):
-            subprocess.run([*git, 'fetch', '--depth', '1', '--filter=blob:none', 'origin', pin['commit']],
-                           env=self.env, check=True)
-            subprocess.run([*git, 'checkout', '--force', '--detach', pin['commit']], env=self.env, check=True)
-        relink(self.link, self.checkout / pin['subpath'])
+                            OMARCHY_REPO, str(self.checkout)], env=self.env, check=True)
+            subprocess.run([*git, 'sparse-checkout', 'set', OMARCHY_SUBPATH], env=self.env, check=True)
+        subprocess.run([*git, 'fetch', '--depth', '1', '--filter=blob:none', OMARCHY_REPO, tag],
+                       env=self.env, check=True)
+        subprocess.run([*git, 'checkout', '--detach', 'FETCH_HEAD'], env=self.env, check=True)
+        if not self.omarchy_current():
+            relink(self.link, self.release)
 
     def install(self):
         # Preflight all inputs before any command or write. [D-IDEMPOTENT]
@@ -133,6 +134,10 @@ class PiConfig:
         for command in (pi, 'npm', 'git'):
             if not shutil.which(command):
                 raise ValueError(f'Pi configuration requires {command} on PATH')
+        old_settings = json.loads(self.settings.read_text()) if self.settings.exists() else {}
+        sources = [p if isinstance(p, str) else p['source'] for p in old_settings.get('packages') or []]
+        if self.sol_checkout.is_dir() and not self.clean_checkout(self.sol_checkout, SOL_LOCK):
+            raise ValueError(f'Local edits in Sol-pi checkout: {self.sol_checkout}')
         for path, value in plan.items():
             if path.exists() and json.loads(path.read_text()) == value:
                 continue
@@ -140,11 +145,8 @@ class PiConfig:
             if not path.exists():
                 path.touch(mode=0o600)
             path.write_text(json.dumps(value, indent=2) + '\n')
-        for source in self.sources():
-            if not self.installed(source):
-                subprocess.run([pi, 'install', source], env=self.env, check=True)
-                if not self.installed(source):
-                    raise ValueError(f'Pi did not install the requested package: {source}')
+        command = ['update', '--extension'] if self.sol_installed() and SOL_SOURCE in sources else ['install']
+        subprocess.run([pi, *command, SOL_SOURCE, '--no-approve'], env=self.env, check=True)
         self.omarchy_package()
         self.verify()
 
@@ -153,10 +155,9 @@ class PiConfig:
         for path, value in self.plan().items():
             if not path.is_file() or json.loads(path.read_text()) != value:
                 raise ValueError(f'Missing/drifted Pi configuration: {path}')
-        for source in self.sources():
-            if not self.installed(source):
-                raise ValueError(f'Missing or wrong Pi package: {source}')
-        linked = self.link.is_dir() if self.omarchy.is_dir() else self.omarchy_current(self.pin())
+        if not self.sol_installed():
+            raise ValueError(f'Missing or modified Pi package: {SOL_SOURCE}')
+        linked = self.link.is_dir() if self.omarchy.is_dir() else self.omarchy_current()
         if not linked:
             raise ValueError(f'Missing or stale Omarchy Pi package: {self.link}')
         print('Agent config: Pi packages, Omarchy web tools and settings verified')
@@ -260,7 +261,7 @@ def main():
                 config.install()
         else:
             config.verify()
-    except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as error:
+    except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f'Agent config: {error}\n')
 
 

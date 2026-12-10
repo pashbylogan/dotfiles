@@ -10,7 +10,7 @@ shellcheck
 shfmt
 
 wireguard-tools        # wg-quick — used by vpns() / exitnode() in shell.local.sh
-azure-cli              # Azure CLI (binary: az) — official extra-repo pkg, so here not packages.aur.txt (unlike gcloud)
+azure-cli              # Azure CLI (binary: az)
 nmap                   # network discovery and security auditing
 slack-desktop          # workspace 3 — Omarchy sync-repo package [F-APP-CHANNELS]
 claude-desktop         # Claude Desktop — Omarchy sync-repo package [F-APP-CHANNELS]
@@ -18,9 +18,10 @@ claude-desktop         # Claude Desktop — Omarchy sync-repo package [F-APP-CHA
 # Keep malware scanning explicit and on-demand; no clamd/on-access services. [F-MALWARE-SCANNER]
 clamav                 # file-signature scanner; refresh signatures before each incident scan
 
-# kubectl + the GKE auth plugin must share /usr/bin (pacman, not mise) so kubectl
-# can invoke the plugin by name in every shell. [F-APP-CHANNELS]
+# Arch Extra keeps gcloud, kubectl, and its exec plugin on PATH in every shell. [F-APP-CHANNELS]
+google-cloud-cli
 kubectl
+gke-gcloud-auth-plugin
 
 # Claude Desktop Cowork sandbox: an app-managed ephemeral QEMU/KVM microVM for
 # running agent code in isolation. Enabled by default; KVM is already usable here

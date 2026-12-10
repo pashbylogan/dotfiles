@@ -1,12 +1,6 @@
 # Keep repo checks centralized so local runs and CI cannot drift. [D-CI]
 
-# ── pinned tooling ───────────────────────────────────────────────────────────
-# prettier is pinned here and used by BOTH local and CI (CI calls this Makefile).
-# shellcheck/shfmt are installed via Omarchy locally (`make tools`) and pinned in
-# ci.yml's install step; the versions below are what CI uses — keep in sync.
-PRETTIER           := npx --yes prettier@3.8.3
-SHELLCHECK_VERSION := 0.11.0
-SHFMT_VERSION      := 3.13.1
+PRETTIER := npx --yes prettier@latest
 # Force dialects for sourced fragments with no shebang so shfmt parses them the
 # same way their real loaders do.
 BASH_SHFMT_FLAGS   := -ln bash -i 2 -ci
@@ -35,7 +29,7 @@ NC     := \033[0m
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help ci fmt tools update update-firmware verify pkg-residue agents verify-agents agent-config verify-agent-config agent-skills verify-agent-skills check-agent-updates
+.PHONY: help ci fmt tools update update-firmware verify pkg-residue agents verify-agents agent-config verify-agent-config agent-skills verify-agent-skills
 
 # ── checks ───────────────────────────────────────────────────────────────────
 help: ## Show this menu
@@ -53,7 +47,6 @@ ci: ## Run the full gate: shellcheck + shfmt + prettier + jq filter parse + docs
 	@if [ -n "$(JQ_FILTERS)" ]; then echo "jq filters parse + smoke pass: $(JQ_FILTERS)"; fi
 	python3 $(DOCS_CHECK)
 	/usr/bin/python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
-	python3 -B .github/scripts/agent_sources.py verify
 	@echo "OK - all checks passed"
 
 fmt: ## Auto-fix formatting in place (shfmt + prettier)
@@ -61,7 +54,7 @@ fmt: ## Auto-fix formatting in place (shfmt + prettier)
 	$(PRETTIER) --write $(PRETTIER_GLOBS)
 
 tools: ## Show required tools + how to install them on Omarchy
-	@echo "Expected (CI pins): shellcheck $(SHELLCHECK_VERSION), shfmt $(SHFMT_VERSION), prettier 3.8.3"
+	@echo "Tool versions (Prettier follows the npm latest tag):"
 	@if command -v shellcheck >/dev/null 2>&1; then shellcheck --version | awk '/version:/{print "  shellcheck: "$$2}'; else echo "  shellcheck: MISSING -> re-run ./install (tracked in packages.txt) or 'omarchy pkg add shellcheck'"; fi
 	@if command -v shfmt >/dev/null 2>&1; then echo "  shfmt:      $$(shfmt --version)"; else echo "  shfmt:      MISSING -> re-run ./install (tracked in packages.txt) or 'omarchy pkg add shfmt'"; fi
 	@if command -v npx >/dev/null 2>&1; then echo "  node/npx:   present (prettier runs via '$(PRETTIER)')"; else echo "  node/npx:   MISSING -> install node via mise"; fi
@@ -72,23 +65,27 @@ tools: ## Show required tools + how to install them on Omarchy
 # packages, including agents and uv, and mise tools. Firmware is the lone
 # opt-in exception (`make update-firmware`) because it alone carries
 # device-specific reboot/power-cycle risk. [D-CI]
-update: ## Packages + Omarchy migrations/tools + unused mise cleanup, then verify
-	@printf "$(CYAN)ℹ$(NC) If 'omarchy update -y' triggers a reboot, verify won't run — re-run 'make update' after.\n"
-	@printf "$(CYAN)ℹ$(NC) Run in a terminal: Omarchy owns orphan review and may still prompt with -y.\n"
+update: ## Upgrade Omarchy and agent dependencies, then verify
+	@printf "$(CYAN)ℹ$(NC) Run in a terminal; if Omarchy reboots, re-run 'make update' after.\n"
 	@printf "\n$(BOLD)── Packages & Omarchy migrations ──$(NC)\n"
-	@printf "$(CYAN)$$ omarchy update -y$(NC)\n"
-	@omarchy update -y || printf "$(YELLOW)⚠$(NC) 'omarchy update -y' returned non-zero; continuing to cleanup and verification.\n"
-	@printf "\n$(BOLD)── Unused mise versions ──$(NC)\n"
-	@# An update failure must not fall through to older mise without process protection. [D-CI]
-	@if version="$$(mise version)" && printf '2026.10.13\n%s\n' "$${version%% *}" | sort -V -C; then \
-		mise prune --tools --yes || printf "$(YELLOW)⚠$(NC) Mise cleanup failed; continuing to verification.\n"; \
+	@status=0; \
+	if omarchy update -y; then \
+		printf "\n$(BOLD)── Agent packages and tools ──$(NC)\n"; \
+		$(MAKE) --no-print-directory agents || status=$$?; \
 	else \
-		printf "$(YELLOW)⚠$(NC) Mise cleanup requires mise >= 2026.10.13; skipped.\n"; \
-	fi
-	@printf "\n$(CYAN)ℹ$(NC) JetBrains IDEs update via jetbrains-toolbox's own UI.\n"
-	@printf "\n$(BOLD)── Verify overlay ──$(NC)\n"
-	@printf "$(CYAN)$$ $(MAKE) --no-print-directory verify$(NC)\n"
-	@$(MAKE) --no-print-directory verify
+		status=$$?; \
+		printf "$(YELLOW)⚠$(NC) Omarchy update failed; skipping agent refresh.\n"; \
+	fi; \
+	printf "\n$(BOLD)── Unused mise versions ──$(NC)\n"; \
+	if version="$$(mise version)" && printf '2026.10.13\n%s\n' "$${version%% *}" | sort -V -C; then \
+		mise prune --tools --yes || status=$$?; \
+	else \
+		printf "$(YELLOW)⚠$(NC) Mise cleanup requires mise >= 2026.10.13 for process protection; skipped.\n"; \
+	fi; \
+	printf "\n$(CYAN)ℹ$(NC) JetBrains IDEs update via Toolbox.\n"; \
+	printf "\n$(BOLD)── Verify overlay ──$(NC)\n"; \
+	$(MAKE) --no-print-directory verify || status=$$?; \
+	exit "$$status"
 
 # Firmware is intentionally opt-in: unlike packages or self-managed tool
 # upgrades, fwupd outcomes are device-specific and can power-cycle. [D-CI]
@@ -112,10 +109,7 @@ agent-config: ## Deploy shared instructions, static harness files and Pi configu
 verify-agent-config: ## Check harness assets, instructions and Pi configuration offline
 	python3 -B .github/scripts/agent_config.py verify
 
-check-agent-updates: ## Report upstream changes against reviewed pins (network; no writes)
-	python3 -B .github/scripts/agent_sources.py check-updates
-
-agent-skills: ## Install managed skill copies and the pinned companion CLI environment
+agent-skills: ## Refresh managed skill copies and the isolated companion CLI environment
 	python3 -B .github/scripts/agent_skills.py install
 
 verify-agent-skills: ## Check skill copies and companion runtime without network or writes

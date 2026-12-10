@@ -128,8 +128,8 @@ in secrets/host values. Re-run `./install` to link the real files into `~`.
 
 ### Pi coding agent
 
-`./install` uses Omarchy's `pi-coding-agent` package and provisions a
-commit-pinned Sol-pi revision when missing or incorrect. Web search and fetch
+`./install` uses Omarchy's `pi-coding-agent` package and provisions Sol-pi
+from its upstream default branch through Pi's native CLI. Web search and fetch
 are Omarchy's own Pi tools (`web_search`, `web_fetch`), which Omarchy links into
 `~/.pi/agent/extensions/omarchy`. `omarchy update` owns Pi updates. Pi reads the
 shared `~/.agents/AGENTS.md` guidance.
@@ -144,8 +144,7 @@ Omarchy's `web_search` uses keyless Exa unless `SEARXNG_URL`, `TAVILY_API_KEY`,
 pages directly and returns Markdown, images, and PDF text via local `pdftotext`.
 For GitHub issues and pull requests, Pi uses `gh`. [D-PI-WEB]
 
-Sol-pi is pinned to upstream commit `219568034fa54ed121ede80961655e33dfb9d0e3`
-(the Pi 1.x compatibility revision). Action Fusion, local ObservationPack, and
+Action Fusion, local ObservationPack, and
 Online Context Compact are enabled. **Evidence-Preserving Reducer is disabled**:
 it would send diagnostic logs to a separate model call. ObservationPack archives
 tool output locally under Pi's session storage; native compaction uses the
@@ -157,7 +156,7 @@ changes.
 installs Node through Omarchy if npm is missing. Pi's package and configuration
 setup is part of the existing `make agents` / `make agent-config` flow; portable
 hosts require Pi, Git, jq, and Node.js >=22.19/npm already on PATH, and get
-Omarchy's Pi tools from a sparse checkout pinned in `agents/sources.toml`.
+Omarchy's Pi tools from a sparse checkout of the newest stable release.
 `make verify-agents` and `make verify` inspect files without
 launching Pi or contacting providers.
 Implementation details and compatibility findings are documented in
@@ -171,7 +170,7 @@ to another hosted reader.
 
 ### Shared coding-agent skills
 
-`agents/` owns shared user instructions, portable skills, reviewed source pins,
+`agents/` owns shared user instructions, portable skills, upstream sources,
 and harness-specific static assets/settings deltas. Static scripts/extensions
 use per-file Stow links from `agents/harnesses/`; shared instructions are one
 managed **copy** at `~/.agents/AGENTS.md` that each harness links to (Omarchy's
@@ -187,13 +186,11 @@ On non-Omarchy/headless hosts, install just this portable subset:
 ```sh
 make agents
 make verify-agents
-make check-agent-updates  # explicit upstream check; no files changed
 ```
 
-Restart agent sessions, or `/reload` in Pi. Source, provenance, controlled updates,
-rollback, and conflict resolution are documented in [`agents/README.md`](agents/README.md).
-The isolated tool environment is disposable local state; dotfiles is the only
-source repository. The optional UML viewer is not installed. Codex and Pi use
+Restart agent sessions, or `/reload` in Pi. Update channels and conflict
+resolution are documented in [`agents/README.md`](agents/README.md).
+The isolated tool environment is disposable local state. The optional UML viewer is not installed. Codex and Pi use
 `~/.agents/skills/` directly; OpenCode retains compatibility copies until the
 installed version's shared-root discovery is positively verified.
 
@@ -228,7 +225,7 @@ and app-generated URL-handler launcher are not obsolete package leftovers. This 
 | `make ci`               | Lint + format check + docs integrity (run before committing)                        |
 | `make fmt`              | Auto-fix formatting (shfmt + prettier)                                              |
 | `make verify`           | Live overlay health check (read-only)                                               |
-| `make update`           | Omarchy packages (including agents and uv) + unused mise cleanup, then verification |
+| `make update`           | Omarchy packages, agent dependencies, and unused mise cleanup, then verification    |
 | `make update-firmware`  | Firmware only (fwupd) — opt-in                                                      |
 | `pkg-residue <package>` | Read-only audit for package leftovers after removal [D-PKG-REMOVE]                  |
 | `security-scan`         | Read-only ClamAV + posture scan (see [Security scans](#security-scans))             |
@@ -317,9 +314,10 @@ migration, and orphan review; on Omarchy 4.0.5 it can still ask whether to
 remove orphans despite `-y`. There is no separate repo preflight or automatic
 package-removal policy. Review the proposed removals and decline if unsure.
 Omarchy 4.6 installs uv and agent CLIs as packages; do not recreate the retired
-`~/.local/bin` agent wrappers or run `uv self update`. Then run native mise cleanup
-and `make verify`. Update and cleanup failures are warned so remaining work and
-read-only verification still run.
+`~/.local/bin` agent wrappers or run `uv self update`. After Omarchy succeeds,
+`make update` refreshes the overlay's agent dependencies, runs native mise cleanup,
+and verifies the overlay. Verification still runs after a failure; it does not
+turn a failed upgrade into success.
 [F-CLI][D-CI]
 
 ```sh

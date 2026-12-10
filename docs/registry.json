@@ -69,7 +69,7 @@
     },
     {
       "id": "D-CI",
-      "title": "Makefile owns repo operations: CI gates with automatic Python test discovery, update with Omarchy-owned tool upgrades (including uv) and orphan review, process-safe native mise pruning, opt-in firmware, and verification; CI uses pinned Ubuntu 26.04 and checkout v7",
+      "title": "Makefile owns repo operations: CI tracks current tooling and discovers Python tests; update delegates system packages to Omarchy, refreshes agent dependencies, prunes unused mise versions safely, verifies the overlay, and reports failures; firmware stays opt-in",
       "canonical": "decisions.html#D-CI",
       "appears_in": ["architecture.html", "README.md"],
       "code_paths": [
@@ -92,7 +92,7 @@
     },
     {
       "id": "D-AGENT-SKILLS",
-      "title": "Central agent sources, per-file Stow assets, one shared instruction copy at ~/.agents/AGENTS.md linked from each harness (Omarchy's layout) with T3-only scratch and efficiency defaults, shared delegation policy separate from task-based runtime/model selection with replaceable candidates, managed skills including user-supplied hill-climb, and explicit upstream checks",
+      "title": "Central agent sources, per-file Stow assets, one shared instruction copy at ~/.agents/AGENTS.md linked from each harness (Omarchy's layout) with T3-only scratch and efficiency defaults, shared delegation policy separate from task-based runtime/model selection with replaceable candidates, managed skills including user-supplied hill-climb, and rolling upstream skill and tool refreshes with staged CLI smoke tests",
       "canonical": "decisions.html#D-AGENT-SKILLS",
       "appears_in": ["README.md", "architecture.html"],
       "code_paths": [
@@ -101,8 +101,6 @@
         ".github/scripts/test_agent_skills.py",
         ".github/scripts/agent_config.py",
         ".github/scripts/test_agent_config.py",
-        ".github/scripts/agent_sources.py",
-        ".github/scripts/test_agent_sources.py",
         "install",
         "Makefile",
         ".github/scripts/verify.sh"
@@ -453,7 +451,7 @@
     },
     {
       "id": "D-PI-WEB",
-      "title": "Pi web tools are Omarchy's own Pi package on every host (a pinned sparse checkout where Omarchy is absent); Pi 1.x Sol-pi uses a pinned native install with portable JSON convergence; log delegation stays disabled",
+      "title": "Pi web tools follow the installed Omarchy package or newest stable release on portable hosts; Pi's native CLI follows upstream Sol-pi; preserve portable settings and disable log delegation",
       "canonical": "decisions.html#D-PI-WEB",
       "appears_in": [
         "README.md",
@@ -469,8 +467,7 @@
         ".github/scripts/agent_config.py",
         ".github/scripts/test_agent_config.py",
         "agents/harnesses/pi/settings.jq",
-        "agents/harnesses/pi/sol-pi.jq",
-        "agents/sources.toml"
+        "agents/harnesses/pi/sol-pi.jq"
       ],
       "related": ["D-DELTA-STORAGE", "D-IDEMPOTENT", "F-APP-CHANNELS", "D-CI"]
     }
@@ -522,7 +519,7 @@
     },
     {
       "id": "F-APP-CHANNELS",
-      "title": "App channels are Omarchy-native first: Brave Origin, Ghostty, ChatGPT, self-updating T3 Code AppImage, and the Discord and Spotify web apps use native flows; agents including Pi are Omarchy packages; Hermes runs on Saruman; Slack and Claude Desktop use sync-repo packages and explicit extras stay in manifests",
+      "title": "App channels are Omarchy-native first: Brave Origin, Ghostty, ChatGPT, self-updating T3 Code AppImage, and the Discord and Spotify web apps use native flows; agents including Pi are Omarchy packages; Hermes runs on Saruman; Slack and Claude Desktop use Omarchy sync-repo packages, and Google Cloud CLI and the GKE auth plugin use Arch Extra",
       "canonical": "findings.html#F-APP-CHANNELS",
       "appears_in": ["README.md", "decisions.html"],
       "code_paths": [

@@ -112,8 +112,8 @@
               Omarchy-owned orphan review and native mise pruning with
               running-process retention, opt-in
               <code>make update-firmware</code>, and <code>make verify</code>);
-              CI invokes it on pinned Ubuntu 26.04 with Node-24-based
-              <code>actions/checkout@v7</code>
+              CI follows the current runner image, checkout action branch and
+              latest tooling
             </td>
             <td><a href="decisions.html#D-CI">decisions</a></td>
             <td>
@@ -362,8 +362,8 @@
           <tr>
             <td><code>D-PI-WEB</code></td>
             <td>
-              Omarchy's Pi web tools on every host (pinned sparse checkout
-              without Omarchy); pinned Pi 1.x Sol-pi, shared portable
+              Omarchy's Pi web tools on every host (latest stable checkout
+              without Omarchy); native upstream Sol-pi updates, shared portable
               convergence, local observation storage, fused validation and
               native compaction; no log reducer
             </td>
@@ -373,8 +373,7 @@
               <code>Makefile</code>, <code>.github/scripts/verify.sh</code>,
               <code>.github/scripts/test_pi.py</code>,
               <code>.github/scripts/agent_config.py</code>,
-              <code>.github/scripts/test_agent_config.py</code>,
-              <code>agents/sources.toml</code>
+              <code>.github/scripts/test_agent_config.py</code>
             </td>
           </tr>
           <tr>
@@ -382,15 +381,15 @@
             <td>
               Central agent sources, one shared instruction copy at
               <code>~/.agents/AGENTS.md</code> linked from each harness, skill
-              copies, per-file Stow assets and source/pin drift checks; T3-only
-              scratch and efficiency defaults; shared instructions own
-              delegation/retry decisions, handoffs and verification; task-based
-              routing only selects runtime/model, separating stable rules,
-              replaceable candidate defaults and endpoint privacy without
-              duplicating T3 orchestration; portable simplify delegates to
-              Claude's native command through T3; user-supplied hill-climb and
-              its references deploy to all managed roots; portable aggregate
-              includes the Pi overlay
+              copies, per-file Stow assets, upstream refresh and staged smoke
+              tests; T3-only scratch and efficiency defaults; shared
+              instructions own delegation/retry decisions, handoffs and
+              verification; task-based routing only selects runtime/model,
+              separating stable rules, replaceable candidate defaults and
+              endpoint privacy without duplicating T3 orchestration; portable
+              simplify delegates to Claude's native command through T3;
+              user-supplied hill-climb and its references deploy to all managed
+              roots; portable aggregate includes the Pi overlay
             </td>
             <td><a href="decisions.html#D-AGENT-SKILLS">decisions</a></td>
             <td>
@@ -399,8 +398,6 @@
               <code>.github/scripts/test_agent_skills.py</code>,
               <code>.github/scripts/agent_config.py</code>,
               <code>.github/scripts/test_agent_config.py</code>,
-              <code>.github/scripts/agent_sources.py</code>,
-              <code>.github/scripts/test_agent_sources.py</code>,
               <code>install</code>, <code>Makefile</code>,
               <code>.github/scripts/verify.sh</code>
             </td>
@@ -588,10 +585,10 @@
               theme, shared installation check in <code>lib/style.sh</code>),
               the Discord and Spotify web apps, packaged agents (including Pi),
               and Obsidian; Slack and Claude Desktop use Omarchy sync-repo
-              packages (Slack retains its browser fallback), and other explicit
-              extras follow their audited package channels; Hermes runs on
-              Saruman instead of a local desktop, with browser workspace
-              deployment deferred until an official Docker release
+              packages (Slack retains its browser fallback); Google Cloud CLI
+              and the GKE auth plugin use Arch Extra; Hermes runs on Saruman
+              instead of a local desktop, with browser workspace deployment
+              deferred until an official Docker release
             </td>
             <td><a href="findings.html#F-APP-CHANNELS">findings</a></td>
             <td>

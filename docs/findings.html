@@ -247,24 +247,17 @@
         behavior changes.
       </p>
       <p>
-        Google Cloud tooling follows the same audit. <code>gcloud</code> stays
-        on the AUR <code>google-cloud-cli</code> package, but that install is
-        managed by an external package manager, so
-        <code>gcloud components install</code> is disabled and cannot add the
-        GKE auth plugin in place. Rather than switch to Google's
-        <code>curl | bash</code> installer — which bypasses pacman, self-manages
-        PATH, updates outside <code>omarchy update</code>, and would conflict
-        with the AUR package — the plugin comes from
-        <code>google-cloud-cli-component-gke-gcloud-auth-plugin</code>, a split
-        of the same <code>google-cloud-cli</code> base, so it is version-locked
-        and updated by the same path. It ships only the
-        <code>gke-gcloud-auth-plugin</code> binary on <code>/usr/bin</code>,
-        which is what kubectl &ge;1.26 invokes by name through PATH.
-        <code>kubectl</code> itself moves to the official Arch
-        <code>extra</code> package (off mise) so both binaries resolve via
-        <code>/usr/bin</code> in every shell, including non-interactive ones
-        where <code>mise activate</code> is not loaded — the same reasoning that
-        pins the dev toolchain to pacman.
+        Google Cloud tooling now comes from Arch <code>extra</code>:
+        <code>google-cloud-cli</code>, <code>kubectl</code>, and
+        <code>gke-gcloud-auth-plugin</code>. Pacman manages these separately; do
+        not use <code>gcloud components install</code>. Kubectl invokes the
+        plugin by name from <code>/usr/bin</code>, including in shells without
+        mise activation. On an existing machine, remove the retired AUR
+        <code>google-cloud-cli-component-gke-gcloud-auth-plugin</code> before
+        installing its replacement with
+        <code>omarchy pkg add gke-gcloud-auth-plugin</code>: both packages own
+        the same binary, and the official package does not declare a
+        replacement.
       </p>
       <p>
         Claude Desktop follows the same Omarchy-native package policy. The
@@ -292,10 +285,10 @@
       <p>
         Pi ships with Omarchy 4.6 as the <code>pi-coding-agent</code> base
         package. The <a href="decisions.html#D-PI-WEB">D-PI-WEB</a> overlay
-        invokes <code>pi</code> through PATH to provision a missing or incorrect
-        Sol-pi revision; web search and fetch are Omarchy's own Pi tools. Pi
-        stays out of both package manifests, and its authentication and session
-        state remain machine-local. Pi reads the shared
+        invokes <code>pi</code> through PATH to install or update Sol-pi from
+        its upstream default branch; web search and fetch are Omarchy's own Pi
+        tools. Pi stays out of both package manifests, and its authentication
+        and session state remain machine-local. Pi reads the shared
         <code>~/.agents/AGENTS.md</code> through its
         <code>~/.pi/agent/AGENTS.md</code> link. The stock menu offers Setup →
         Defaults → Agent → Pi. Verified on Omarchy <code>4.0.4</code> on 2
@@ -821,6 +814,22 @@ hyprctl reload</code></pre>
 
       <h2>Sources</h2>
       <ul class="clean">
+        <li>
+          Arch Extra:
+          <a
+            href="https://archlinux.org/packages/extra/x86_64/google-cloud-cli/"
+            >Google Cloud CLI and its optional GKE plugin dependency</a
+          >,
+          <a
+            href="https://archlinux.org/packages/extra/x86_64/gke-gcloud-auth-plugin/files/"
+            >GKE plugin file list</a
+          >; the
+          <a
+            href="https://aur.archlinux.org/rpc/v5/search/gke-gcloud-auth-plugin?by=name"
+            >AUR RPC search</a
+          >
+          no longer lists the old split package.
+        </li>
         <li>
           <a
             href="https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/desktop.md"

@@ -27,11 +27,11 @@ class UpdateTests(unittest.TestCase):
                     f'exit "${{{command.upper()}_STATUS:-0}}"\n'
                 )
                 script.chmod(0o755)
-            # Override only verification: invoking the real target would inspect
-            # the host instead of the command sequence under test.
+            # Stub refresh and verification; this test never touches the host.
             override = root / "Makefile"
             override.write_text(
                 f'include {REPO / "Makefile"}\n'
+                'agents:\n\t@printf "agents\\n" >> "$$COMMAND_LOG"; exit "$${AGENTS_STATUS:-0}"\n'
                 'verify:\n\t@printf "verify\\n" >> "$$COMMAND_LOG"\n'
             )
             env = {
@@ -58,15 +58,16 @@ class UpdateTests(unittest.TestCase):
         result, commands = self.run_update()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(commands, [
-            "omarchy update -y", "mise version",
+            "omarchy update -y", "agents", "mise version",
             "mise prune --tools --yes", "verify",
         ])
-        self.assertIn("Omarchy owns orphan review", result.stdout)
+        self.assertIn("Run in a terminal", result.stdout)
 
     def test_omarchy_failure_still_runs_remaining_steps(self):
         result, commands = self.run_update(omarchy=1)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("returned non-zero", result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Omarchy update failed", result.stdout)
+        self.assertNotIn("agents", commands)
         self.assertEqual(commands[-2:], ["mise prune --tools --yes", "verify"])
 
     def test_mise_managed_uv_is_not_self_updated(self):
@@ -77,16 +78,21 @@ class UpdateTests(unittest.TestCase):
 
     def test_old_mise_is_not_pruned_even_when_update_fails(self):
         result, commands = self.run_update(mise_version="2026.9.14", omarchy=1)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("mise prune --tools --yes", commands)
         self.assertIn("requires mise >= 2026.10.13", result.stdout)
         self.assertEqual(commands[-1], "verify")
 
     def test_prune_failure_still_verifies(self):
         result, commands = self.run_update(mise=1)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Mise cleanup failed", result.stdout)
+        self.assertNotEqual(result.returncode, 0)
         self.assertEqual(commands[-1], "verify")
+
+    def test_failed_agent_update_does_not_hide_failure(self):
+        result, commands = self.run_update(agents=1)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(commands, ["omarchy update -y", "agents", "mise version",
+                                    "mise prune --tools --yes", "verify"])
 
 
 if __name__ == "__main__":

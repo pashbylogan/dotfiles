@@ -5,12 +5,12 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
-import tomllib
 import unittest
 
 REPO = Path(__file__).resolve().parents[2]
-SOL = "git:github.com/NVlabs/SoL-Pi@219568034fa54ed121ede80961655e33dfb9d0e3"
-PIN = tomllib.loads((REPO / "agents/sources.toml").read_text())["pi"]["omarchy"]
+SOL = "git:github.com/NVlabs/SoL-Pi"
+SUBPATH = "default/agents/pi"
+RELEASE = "refs/tags/v4.7.1"
 
 
 class PiInstallTests(unittest.TestCase):
@@ -36,18 +36,22 @@ set -eu
 printf 'pi %s\n' "$*" >>"$HOME/calls"
 [ ! -e "$HOME/fail-install" ] || exit 2
 agent="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
-case "$2" in
-  git:*)
+case "$*" in
+  'install git:'*|'update --extension git:'*)
     root="$agent/git/github.com/NVlabs/SoL-Pi"
     mkdir -p "$root/.git" "$root/src/sol-pi"
-    touch "$root/src/sol-pi/index.ts"
-    printf '%s\n' "${2##*@}" >"$root/.git/mock-head"
+    [ -e "$root/src/sol-pi/index.ts" ] || touch "$root/src/sol-pi/index.ts"
     ;;
   *) exit 3 ;;
 esac
 ''')
         # Only synthetic checkouts are intercepted; real git stays available.
         self.mock("git", r'''#!/bin/bash
+if [ "$1" = ls-remote ]; then
+  printf 'git ls-remote\n' >>"$HOME/calls"
+  printf 'a\trefs/tags/v4.8.0-rc1\nb\trefs/tags/v4.7.1\nc\trefs/tags/v4.7.0\n'
+  exit
+fi
 if [ "$1" = clone ]; then
   printf 'git clone\n' >>"$HOME/calls"
   mkdir -p "${@: -1}/.git"
@@ -55,15 +59,12 @@ if [ "$1" = clone ]; then
 fi
 if [[ "$1" = -C && ( "$2" = */git/github.com/NVlabs/SoL-Pi || "$2" = */.local/share/dotfiles/omarchy ) ]]; then
   case "$3" in
-    rev-parse) cat "$2/.git/mock-head" 2>/dev/null || exit 128 ;;
     status) [ ! -f "$2/.git/mock-dirty" ] || printf ' M src/file\n' ;;
     sparse-checkout) printf 'git sparse-checkout %s\n' "$5" >>"$HOME/calls" ;;
     fetch) printf 'git fetch %s\n' "${@: -1}" >>"$HOME/calls" ;;
     checkout)
       printf 'git checkout %s\n' "${@: -1}" >>"$HOME/calls"
-      mkdir -p "$2/default/agents/pi"
-      rm -f "$2/.git/mock-dirty"
-      printf '%s\n' "${@: -1}" >"$2/.git/mock-head" ;;
+      mkdir -p "$2/default/agents/pi" ;;
     *) exit 2 ;;
   esac
 else
@@ -103,7 +104,7 @@ fi
             for p in self.home.rglob("*") if p.is_file()
         }
 
-    def test_fresh_and_idempotent(self):
+    def test_fresh_install_and_native_upgrade(self):
         self.run_helper()
         settings = json.loads((self.agent / "settings.json").read_text())
         self.assertEqual(settings["packages"], [SOL])
@@ -114,24 +115,26 @@ fi
         self.assertFalse(sol["evidencePreservingReducer"])
         for name in ("settings.json", "sol-pi.json"):
             self.assertEqual((self.agent / name).stat().st_mode & 0o777, 0o600)
-        self.assertEqual(self.calls(), [f"pi install {SOL}"])
-        # Omarchy hosts link the packaged copy; no checkout is made.
-        self.assertEqual((self.agent / "extensions/omarchy").readlink(), self.omarchy / "default/agents/pi")
-        before = self.snapshot()
+        self.assertEqual(self.calls(), [f"pi install {SOL} --no-approve"])
+        # Omarchy hosts link the packaged copy; no release lookup is made.
+        self.assertEqual((self.agent / "extensions/omarchy").readlink(), self.omarchy / SUBPATH)
+        before = (self.agent / "settings.json").stat().st_mtime_ns
         self.run_helper()
-        self.assertEqual(before, self.snapshot())
+        self.assertEqual(self.calls()[-1], f"pi update --extension {SOL} --no-approve")
+        self.assertEqual(before, (self.agent / "settings.json").stat().st_mtime_ns)
         self.assertFalse((self.agent / "auth.json").exists())
 
-    def test_missing_wrong_and_dirty_sol_are_repaired(self):
+    def test_old_pin_replaced_missing_install_repaired_and_local_edits_preserved(self):
+        self.write_json("settings.json", {"packages": [SOL + "@old-revision"]})
         self.run_helper()
-        (self.agent / "git/github.com/NVlabs/SoL-Pi/src/sol-pi/index.ts").unlink()
+        root = self.agent / "git/github.com/NVlabs/SoL-Pi"
+        (root / "src/sol-pi/index.ts").unlink()
         self.run_helper()
-        head = self.agent / "git/github.com/NVlabs/SoL-Pi/.git/mock-head"
-        head.write_text("wrong")
-        self.run_helper()
-        self.assertEqual(self.calls(), [f"pi install {SOL}"] * 3)
-        (head.parent / "mock-dirty").touch()
+        self.assertEqual(self.calls(), [f"pi install {SOL} --no-approve"] * 2)
+        (root / ".git/mock-dirty").touch()
         self.run_helper("verify", ok=False)
+        self.run_helper(ok=False)
+        self.assertEqual(len(self.calls()), 2)
 
     def test_unrelated_state_and_modes_preserved(self):
         other = {"source": "npm:other-extension", "skills": []}
@@ -188,7 +191,7 @@ fi
         (self.home / "fail-install").touch()
         result = self.run_helper(ok=False)
         self.assertIn("CalledProcessError", result.stderr)
-        self.assertEqual(self.calls(), [f"pi install {SOL}"])
+        self.assertEqual(self.calls(), [f"pi install {SOL} --no-approve"])
         (self.home / "fail-install").unlink()
         self.run_helper()
         self.run_helper("verify")
@@ -209,26 +212,26 @@ fi
             self.assertEqual(before, self.snapshot())
             path.write_bytes(original)
 
-    def test_host_without_omarchy_links_pinned_omarchy_package(self):
+    def test_host_without_omarchy_links_latest_stable_release(self):
         self.env["OMARCHY_PATH"] = str(self.home / "absent")
         checkout = self.home / ".local/share/dotfiles/omarchy"
         link = self.agent / "extensions/omarchy"
         self.run_helper()
-        self.assertEqual(self.calls(), [f"pi install {SOL}", "git clone",
-                                        f"git sparse-checkout {PIN['subpath']}",
-                                        f"git fetch {PIN['commit']}", f"git checkout {PIN['commit']}"])
-        self.assertEqual(link.readlink(), checkout / PIN["subpath"])
-        self.run_helper("verify")
-        before = self.snapshot()
-        self.run_helper()
-        self.assertEqual(before, self.snapshot())
-        # Local edits or a moved checkout fail verification and are reset by install.
-        (checkout / ".git/mock-dirty").touch()
-        self.run_helper("verify", ok=False)
+        self.assertEqual(self.calls(), [f"pi install {SOL} --no-approve", "git ls-remote", "git clone",
+                                        f"git sparse-checkout {SUBPATH}",
+                                        f"git fetch {RELEASE}", "git checkout FETCH_HEAD"])
+        self.assertEqual(link.readlink(), checkout / SUBPATH)
         count = len(self.calls())
-        self.run_helper()
-        self.assertEqual(self.calls()[count:], [f"git fetch {PIN['commit']}", f"git checkout {PIN['commit']}"])
         self.run_helper("verify")
+        self.assertEqual(len(self.calls()), count)
+        self.run_helper()
+        self.assertEqual(self.calls()[count:], [f"pi update --extension {SOL} --no-approve",
+                                              "git ls-remote", f"git fetch {RELEASE}", "git checkout FETCH_HEAD"])
+        marker = checkout / ".git/mock-dirty"
+        marker.touch()
+        self.run_helper("verify", ok=False)
+        self.run_helper(ok=False)
+        self.assertTrue(marker.exists())
 
     def test_own_omarchy_extension_folder_wins(self):
         self.env["OMARCHY_PATH"] = str(self.home / "absent")

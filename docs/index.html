@@ -95,14 +95,14 @@
 ├── install                      # the only convergence script — stow + managed blocks + dev-env reconcile + XDG (idempotent)
 ├── Makefile                     # `make ci|fmt|tools|update|update-firmware|verify|pkg-residue` — single ops interface; CI invokes `make ci`
 ├── packages.txt                 # extras → omarchy pkg add
-├── packages.aur.txt             # AUR extras → omarchy pkg aur add (e.g. JetBrains Toolbox and gcloud)
+├── packages.aur.txt             # AUR extras → omarchy pkg aur add (e.g. JetBrains Toolbox)
 ├── bash/.config/dotfiles/       # shell.sh (ported aliases) + shell.local.sh.example
 ├── ssh/.ssh/                    # config (+ Include config.local) + config.local.example
 ├── bin/.local/bin/              # personal commands → ~/.local/bin (on PATH), incl. package residue audits
 ├── tmux/.config/tmux/local.conf  # tmux overlay (source-file'd from omarchy's tmux.conf)
 ├── hypr/.config/hypr/           # reloadable dotfiles.lua + optional local module example
 ├── omarchy/.config/omarchy/     # personal backgrounds; workspace widget stays stock
-├── agents/                      # shared instructions/skills, reviewed sources.toml and locked tool recipes
+├── agents/                      # shared instructions/skills and upstream tool recipe
 │   └── harnesses/               # Claude static Stow package and Pi mutable JSON deltas (D-PI-WEB)
 ├── docs/                        # this knowledge base
 └── .github/                     # CI workflow + scripts/check_docs.py (docs gate) + scripts/verify.sh (live gate)</code></pre>

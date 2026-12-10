@@ -8,13 +8,6 @@ jetbrains-toolbox
 # from Install > AI. T3 Code uses Omarchy's self-updating AppImage installer.
 # [F-APP-CHANNELS]
 
-# gcloud core CLI (no official-repo pkg); used by gssh() in shell.local.sh.
-# Ships /etc/profile.d/google-cloud-cli.sh, so gcloud lands on PATH natively.
-google-cloud-cli
-# GKE auth plugin kubectl invokes by name (binary in /usr/bin); split of the
-# google-cloud-cli base above, whose credentials it uses. [F-APP-CHANNELS]
-google-cloud-cli-component-gke-gcloud-auth-plugin
-
 # AirPlay sender behind the omarchy-wireless-display plugin. Its author's fork
 # until the plugin stops passing `-mode`, which upstream doubletake-bin rejects.
 # [D-WIRELESS-DISPLAY]

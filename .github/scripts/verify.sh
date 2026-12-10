@@ -44,17 +44,6 @@ if python3 -B "$REPO/.github/scripts/agent_config.py" verify &&
 else
   miss "Agent configuration drifted — run make agents"
 fi
-# Hosts without Omarchy get its Pi package from a release-tag pin, which never
-# reports updates itself; Omarchy hosts notice the upgrade. [D-PI-WEB]
-PI_PIN=$(sed -n '/^\[pi\.omarchy\]/,/^\[/ s/^ref = "refs\/tags\/v\([^"^]*\).*/\1/p' "$REPO/agents/sources.toml")
-# The edge channel installs omarchy-dev, as omarchy-version also checks.
-OMARCHY_VERSION=${INSTALLED_PKGS["omarchy-dev"]:-${INSTALLED_PKGS["omarchy"]:-}}
-if [ "$PI_PIN" = "${OMARCHY_VERSION%-*}" ]; then
-  pass "Omarchy Pi package pin matches Omarchy $PI_PIN"
-else
-  miss "Omarchy Pi package pin v$PI_PIN differs from Omarchy ${OMARCHY_VERSION:-unknown} — bump [pi.omarchy] in agents/sources.toml"
-fi
-unset PI_PIN OMARCHY_VERSION
 
 if [ ! -d "$OMARCHY_PATH" ]; then
   miss "Omarchy Quattro layout absent — upgrade before validating this branch"

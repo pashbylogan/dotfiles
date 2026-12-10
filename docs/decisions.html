@@ -104,18 +104,16 @@
               A root <code>Makefile</code> is the
               <strong>single source of truth</strong> for repo operations.
               GitHub Actions (<code>.github/workflows/ci.yml</code>) invokes the
-              same targets, so <code>make ci</code> == CI. The workflow pins
-              <code>ubuntu-26.04</code> rather than following the moving
-              <code>ubuntu-latest</code> label and uses
-              <code>actions/checkout@v7</code> (Node 24 action runtime, not Node
-              20). OS/action upgrades need a hosted workflow run; a local Ubuntu
-              container can test the gate but not the hosted runner or checkout
+              same targets, so <code>make ci</code> == CI. The workflow follows
+              <code>ubuntu-latest</code>, the checkout action's default branch,
+              and the latest stable shellcheck and shfmt releases. A hosted
+              workflow run is required to exercise that runner and checkout
               action. Targets:
               <ul>
                 <li>
                   <code>make ci</code> — gates: <code>shellcheck</code> +
                   <code>shfmt</code> (<code>-i 2 -ci</code>) on the shell set,
-                  pinned <code>prettier</code> on docs HTML/JSON, an
+                  latest <code>prettier</code> on docs HTML/JSON, an
                   empty-object smoke-check of every tracked jq delta (so jq
                   syntax errors surface here rather than at
                   <code>./install</code> time), and
@@ -129,14 +127,11 @@
                 <li>
                   <code>make update</code> — the frequent, low-risk channel:
                   <code>omarchy update -y</code> (pacman + AUR + omarchy
-                  migrations, including the agent and uv packages), then native
-                  mise cleanup and <code>make verify</code>. Run in a terminal:
-                  Omarchy owns orphan review, and 4.0.5 still prompts for it
-                  despite <code>-y</code>. No separate repo preflight or
-                  package-removal policy. Non-zero Omarchy or cleanup exits are
-                  warned, then the wrapper continues through the remaining
-                  channel and read-only verification so independent drift is
-                  still reported.
+                  migrations, including the agent and uv packages), then refresh
+                  overlay-owned agent dependencies, run native mise cleanup, and
+                  run <code>make verify</code>. Run in a terminal for Omarchy's
+                  orphan review. Failed updates remain failures even if
+                  read-only verification passes.
                 </li>
                 <li>
                   <code>make update-firmware</code> — firmware only:
@@ -184,7 +179,8 @@
                   read-only package-leftover audits.
                 </li>
               </ul>
-              Tooling is Omarchy-native and version-pinned.
+              Tooling follows its native update channel without exact version
+              locks.
             </td>
             <td>
               One interface for humans and agents; CI calling the Makefile means
@@ -241,21 +237,19 @@
               hosts link their packaged copy into
               <code>~/.pi/agent/extensions/omarchy</code> themselves. Hosts
               without Omarchy get the same link to a shallow, sparse checkout of
-              that folder at the release commit pinned in
-              <code>agents/sources.toml</code> (<code>v4.6.0</code>, MIT), kept
-              under <code>~/.local/share/dotfiles/omarchy</code>; a folder of
-              the user's own at that path wins, as it does for Omarchy. Extend
-              the existing
+              that folder from the newest stable release, kept under
+              <code>~/.local/share/dotfiles/omarchy</code>; a folder of the
+              user's own at that path wins, as it does for Omarchy. Extend the
+              existing
               <code>.github/scripts/agent_config.py</code> install/verify flow,
               already used by <code>./install</code> and portable
               <code>make agents</code>. Merge the settings and Sol-pi jq deltas
               under <code>agents/harnesses/pi/</code> into mutable JSON, honor
               <code>PI_CODING_AGENT_DIR</code>, validate inputs before mutation,
               preserve unrelated state, and normalize the owned package to
-              <code
-                >git:github.com/NVlabs/SoL-Pi@219568034fa54ed121ede80961655e33dfb9d0e3</code
-              >. Omarchy provisions Node when missing; portable mode requires
-              Pi, Git, jq, and Node &gt;=22.19/npm already on PATH.
+              <code>git:github.com/NVlabs/SoL-Pi</code>, updated through Pi's
+              native CLI. Omarchy provisions Node when missing; portable mode
+              requires Pi, Git, jq, and Node &gt;=22.19/npm already on PATH.
               Authentication, sessions, package caches, and Omarchy's theme
               remain local. See
               <a href="findings.html#F-APP-CHANNELS">F-APP-CHANNELS</a>.
@@ -276,18 +270,16 @@
               model-written page-answer mode; GitHub issues and pull requests go
               through <code>gh</code> instead. One package everywhere also
               removes the tool-name collision Omarchy's
-              <code>web_search</code> caused with <code>pi-web-access</code>.
-              Bump the Omarchy pin when Omarchy upgrades:
-              <code>make verify</code> fails on Omarchy hosts when the pinned
-              tag differs from <code>omarchy version</code>, and
-              <code>make check-agent-updates</code> confirms the tag still
-              resolves to the pinned commit. <br /><br />
+              <code>web_search</code> caused with <code>pi-web-access</code>. A
+              system upgrade needs no matching dotfiles edit. On portable hosts,
+              <code>make agents</code> refreshes the newest stable checkout.
+              <br /><br />
               Default chats use <code>openai/gpt-6.2-sol</code>. Enable Sol-pi
               Action Fusion, local ObservationPack and Online Context Compact.
-              Disable Evidence-Preserving Reducer: the pinned revision delegates
-              diagnostic logs to another model and has no separate remote-off
-              flag. Local observation archives persist under session storage;
-              native compaction uses Pi's existing model route. Trusted project
+              Disable Evidence-Preserving Reducer because enabling it delegates
+              diagnostic logs to another model. Local observation archives
+              persist under session storage; native compaction uses Pi's
+              existing model route. Trusted project
               <code>.pi/sol-pi.json</code> replaces, rather than merges, the
               global profile; review overrides before trusting them. Restart Pi
               after configuration changes. <br /><br />
@@ -297,10 +289,10 @@
               compaction/continuation with a deterministic local provider. Do
               not claim a fully passing upstream release gate, live-model
               adoption, or measured savings. Read-only verification checks
-              configuration fixed points, the Sol-pi commit and the Omarchy
+              configuration fixed points, Sol-pi installation and the Omarchy
               package link/checkout without invoking Pi/npm. Bootstrap tests
-              cover idempotency, package repair, config paths, the privacy flag,
-              preserved state, malformed inputs, legacy removal, both host
+              cover stable tag selection, package repair, paths, the privacy
+              flag, preserved state, malformed inputs, legacy removal, both host
               kinds, offline verification and install failure.
             </td>
           </tr>
@@ -310,9 +302,9 @@
               configuration
             </td>
             <td>
-              Own shared user guidance, portable skills, source inventory and
-              locked tool recipes in <code>agents/</code>. Keep the repo-root
-              guidance distinct from user-wide instructions. Static harness
+              Own shared user guidance, portable skills, and the upstream tool
+              recipe in <code>agents/</code>. Keep the repo-root guidance
+              distinct from user-wide instructions. Static harness
               scripts/extensions are per-file Stow packages under
               <code>agents/harnesses/</code>; mutable settings retain jq deltas,
               and credentials/state stay local. Shared instructions are one
@@ -377,19 +369,14 @@
               Pi each quoted the linked file's first heading in a one-shot
               prompt, and OpenCode's debug log watched the resolved
               <code>~/.agents/AGENTS.md</code>. Install preflights conflicts,
-              syncs reviewed commit/dependency pins, smoke-tests CLIs in
-              disposable projects, and deploys skills one at a time with
-              resumable ownership records. Verification is read-only and
-              offline; it checks deployed copies and the recipe receipt, not
-              every package byte. <code>sources.toml</code> records vendored
-              versus local resources, repositories, commit pins, licenses and
-              vendored hashes. Offline checks enforce its agreement with the
-              executable recipe/lockfile.
-              <code>make check-agent-updates</code>
-              performs bounded read-only upstream checks, never downloads or
-              applies changes, and distinguishes network failures from updates.
-              Edit sources in dotfiles and rerun installation; review pins and
-              restore known-good dotfiles revisions for rollback. Local guides
+              fetches the upstream <code>ub-mode</code> skill and resolves
+              crapper, dryer, mutator, and their newest compatible dependencies
+              in a disposable uv project. The language pack 2.x removes APIs
+              used by crapper and dryer, so uv selects the latest 1.x release
+              until both tools migrate. CLI smoke tests must pass before syncing
+              the live runtime. Skills deploy one at a time with resumable
+              ownership records. Offline verification compares installed copies
+              and the recipe receipt, not upstream freshness. Local guides
               document tool side effects, missing coverage and
               threshold/exit-code caveats. Optional
               <code>uml-viewer</code> remains outside this install. See
@@ -1799,6 +1786,17 @@
       <h2>Sources</h2>
       <ul class="clean">
         <li>
+          The
+          <a
+            href="https://docs.tree-sitter-language-pack.xberg.io/guides/migrating-to-20/"
+            >language-pack 2.0 migration guide</a
+          >
+          documents the removal of the module-level parser/download functions
+          still used by
+          <a href="https://github.com/unclebob/crapper">crapper</a> and
+          <a href="https://github.com/unclebob/dryer">dryer</a>.
+        </li>
+        <li>
           Omarchy's
           <a
             href="https://github.com/omacom/omarchy/commit/f2bd3cef6f8f0e6788f85073f87e7a1a064d11b4"
@@ -1898,23 +1896,18 @@
           <a href="https://github.com/unclebob/dryer">dryer</a>, and
           <a href="https://github.com/unclebob/mutator">mutator</a>
           repositories: installation, report semantics and project-side effects.
-          Exact reviewed revisions and bundled references live in
-          <code>agents/</code>.
+          Source URLs and bundled usage references live in <code>agents/</code>.
         </li>
         <li>
           GitHub's
           <a href="https://github.com/actions/runner-images#available-images"
             >runner image catalog</a
           >
-          lists Ubuntu 26.04 and explains moving latest labels;
-          <a href="https://github.com/actions/checkout/blob/v7/action.yml"
-            >checkout v7's action manifest</a
+          explains the moving <code>ubuntu-latest</code> label. The
+          <a href="https://github.com/actions/checkout/blob/main/action.yml"
+            >checkout action manifest</a
           >
-          specifies the Node 24 runtime. See the
-          <a href="https://github.com/actions/checkout/releases/tag/v7.0.1"
-            >checkout release</a
-          >
-          for upgrade details.
+          defines the action's current runtime.
         </li>
         <li>
           Pi
@@ -1927,30 +1920,29 @@
         <li>
           Omarchy's Pi package at the
           <a
-            href="https://github.com/omacom/omarchy/tree/v4.6.0/default/agents/pi"
-            ><code>v4.6.0</code> tag</a
+            href="https://github.com/omacom/omarchy/tree/v4.6.1/default/agents/pi"
+            ><code>v4.6.1</code> tag</a
           >
-          (commit <code>1b37ae9</code>, MIT): its files hash identically to
-          installed Omarchy <code>4.6.0-1</code>'s
+          (commit <code>9cf54d3</code>, MIT): its files hash identically to
+          installed Omarchy <code>4.6.1-1</code>'s
           <code>/usr/share/omarchy/default/agents/pi</code>.
         </li>
         <li>
-          Sol-pi's pinned
+          Sol-pi's upstream
           <a
-            href="https://github.com/NVlabs/SoL-Pi/blob/219568034fa54ed121ede80961655e33dfb9d0e3/docs/compatibility.md"
+            href="https://github.com/NVlabs/SoL-Pi/blob/main/docs/compatibility.md"
             >Pi 1.x compatibility contract</a
           >,
           <a
-            href="https://github.com/NVlabs/SoL-Pi/blob/219568034fa54ed121ede80961655e33dfb9d0e3/docs/configuration.md"
+            href="https://github.com/NVlabs/SoL-Pi/blob/main/docs/configuration.md"
             >configuration schema</a
           >, and
-          <a
-            href="https://github.com/NVlabs/SoL-Pi/blob/219568034fa54ed121ede80961655e33dfb9d0e3/SECURITY.md"
+          <a href="https://github.com/NVlabs/SoL-Pi/blob/main/SECURITY.md"
             >security notes</a
           >
           define supported APIs, log delegation, local archives and native
-          compact-and-continue behavior. The old npm 0.1.0 release lacks these
-          Pi 1.x fixes; use the reviewed commit rather than a moving branch.
+          compact-and-continue behavior. The native CLI uses the upstream source
+          rather than the older npm publication.
         </li>
         <li>
           Installed Omarchy 4.5.0-3:

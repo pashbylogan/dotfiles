@@ -1,7 +1,7 @@
 # Central coding-agent configuration
 
 Dotfiles owns portable instructions/skills, harness-specific configuration sources,
-and pinned companion-tool recipes. It does **not** own credentials, sessions,
+and the companion-tool recipe. It does **not** own credentials, sessions,
 conversation history, caches or downloaded runtime packages. [D-AGENT-SKILLS]
 
 The `hill-climb` skill designs eval-driven iteration loops; its `SKILL.md` and
@@ -28,10 +28,8 @@ archive. It deploys to all three managed skill roots below. [D-AGENT-SKILLS]
 - `harnesses/opencode/`: OpenCode settings delta (not a Stow package).
 - Codex: `./install` prepends `project_doc_fallback_filenames = ["CLAUDE.md"]` to
   `~/.codex/config.toml` so Codex reads repos that only ship a CLAUDE.md.
-- `skills/`: canonical portable workflow skills and bundled references.
-- `tools/`: pyproject, uv lockfile, Python pin and disposable-project CLI tests.
-- `sources.toml`: reviewed upstream repositories, refs, commits, license notes,
-  vendored-file hashes, and the distinction between vendored and locally authored skills.
+- `skills/`: local workflow skills and the upstream URL for `ub-mode`.
+- `tools/`: floating upstream dependencies and disposable-project CLI tests.
 
 Static scripts/extensions use **per-file Stow links** from `harnesses/`, with
 `--no-folding`. Mutable agent settings keep their narrow jq merges in the main
@@ -48,7 +46,6 @@ From the repository root:
 ```sh
 make agents                 # shared instructions + static assets + skills + tools + Pi overlay
 make verify-agents          # read-only/offline verification of that portable subset
-make check-agent-updates    # networked report only; no downloads, edits or deployment
 ```
 
 The main `./install` and `make verify` include the same operations on Omarchy.
@@ -65,9 +62,9 @@ step additionally requires an existing Pi launcher, Git, jq, and Node.js
 
 Pi's web tools are Omarchy's own Pi package. Omarchy hosts link it themselves;
 hosts without Omarchy get the same `~/.pi/agent/extensions/omarchy` link to a
-shallow sparse checkout of the commit pinned under `[pi.omarchy]` in
-`sources.toml`; `make verify` fails on Omarchy hosts when that pin no longer
-matches `omarchy version`. Pi also uses Sol-pi's Pi 1.x compatibility commit.
+shallow sparse checkout of the newest stable Omarchy release tag. A desktop
+upgrade needs no dotfiles version bump. Pi's native CLI tracks Sol-pi's upstream
+default branch.
 The agent-config script merges the settings and Sol-pi JSON deltas. It does not
 alter Pi itself. Action Fusion,
 local ObservationPack, and native Online Context Compact are on;
@@ -113,8 +110,8 @@ unrelated resources remain untouched. Identical existing content can be adopted.
 Save conflicts outside discovery paths before resolving them. Static Stow files
 follow Stow's ordinary conflict rules; never use automatic `--adopt`.
 
-Copies change only when installation runs. There is no background sync and no
-automatic pruning of removed source skills. Deployed resources update one at a
+Copies refresh on `make agents` or `make update`. There is no background
+sync or automatic pruning of removed source skills. Deployed resources update one at a
 time with incremental ownership records, not as a global transaction. Re-run an
 interrupted install without concurrently editing its destinations.
 
@@ -125,48 +122,23 @@ runtime dependency is explicit. Installation runs real CLI smoke tests; offline
 verification checks deployed copies, ownership, links and the recipe receipt,
 not every installed package byte.
 
-## Provenance and deliberate updates
+## Update channels
 
-`sources.toml` is the source inventory. CI and deployment validate its skill
-inventory, vendored hashes and agreement with tool pins in both pyproject and
-uv.lock. The pyproject remains uv's dependency input; validation prevents the
-provenance manifest and executable recipe from silently diverging.
-
-- `ub-mode` is vendored unchanged, with its MIT license.
-- `ub-tools` is one locally authored skill holding crapper/dryer/mutator usage
-  notes under `references/<tool>/` (one listing entry instead of three), with upstream
-  README/license references; their executable repositories are pinned separately.
-- `simplify` runs Claude Code's native `/simplify` in a T3 subagent on the Claude
-  provider, and is left out of Claude's own skills root.
-- `uml-viewer` remains optional and is not installed.
-
-`make check-agent-updates` resolves the explicitly declared upstream refs with
-bounded `git ls-remote` calls. CURRENT means the ref matches the pin; CHANGED
-means review is required, **not necessarily that it is a descendant upgrade**.
-Network/ref failures are reported separately and return nonzero. Changed pins
-are informational (exit zero). Local skills are never auto-replaced.
-
-To update:
-
-1. Save intended local edits and review upstream changes from the recorded pin.
-2. For ub-mode, copy reviewed upstream files, then update its commit and SHA-256
-   file inventory in `sources.toml`. Preserve the upstream license situation.
-3. For tools, update both `sources.toml` and `tools/pyproject.toml`, then run
-   `uv lock --project agents/tools`; use `--upgrade` only for a deliberate
-   transitive dependency refresh. Refresh bundled README/licenses as needed.
-4. For local skills, edit locally.
-5. Run `make ci`, `make agents`, and `make verify-agents`, then commit source,
-   manifest, lockfile, docs and tests together in dotfiles. No automatic push.
-
-Rollback restores the relevant `agents/` sources/helpers from a known-good
-**dotfiles commit**, reruns those targets and commits the restoration. Never
-discard differing live files merely to make rollback pass. Avoid concurrent CLI
-runs while uv sync updates the environment.
+- `ub-mode` tracks its upstream default branch and keeps the upstream license
+  with the installed copy. Local skills, including `ub-tools` usage notes, still
+  come from this checkout. `uml-viewer` is optional and not installed.
+- crapper, dryer, and mutator track their default branches. uv resolves the
+  newest compatible dependencies in scratch; no lockfile is committed. The
+  language pack stays on its latest compatible 1.x release until the tools move
+  to the 2.x API. A failed candidate smoke test does not replace the live runtime.
+- Run `make agents` to refresh on demand. Avoid concurrent CLI runs while the
+  live environment is being synced. Restoring a repo revision does not by itself
+  restore external packages that now follow upstream.
 
 ## Verification and migration
 
 CI covers managed-copy behavior, Stow orchestration, instruction conflicts,
-state preservation, source/pin consistency and mocked update failures without
+state preservation, upstream selection and mocked update failures without
 network access. CLI smoke tests exercise CRAP/duplication snapshots and real
 bounded mutation testing on temporary projects, preserving original source.
 The static harness package was additionally exercised with real Stow in a

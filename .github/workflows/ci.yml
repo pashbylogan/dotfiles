@@ -1,8 +1,6 @@
 name: CI
 
 # CI delegates to Makefile so file lists and checks stay single-sourced. [D-CI]
-# Pin the OS to avoid ubuntu-latest migrations; checkout v7 uses Node 24.
-# Pinned shell tools keep Ubuntu runners aligned with local Omarchy installs.
 
 on:
   push:
@@ -19,24 +17,25 @@ concurrency:
 jobs:
   ci:
     name: make ci
-    runs-on: ubuntu-26.04
-    env:
-      SHELLCHECK_VERSION: v0.11.0 # matches Omarchy's extra-repo shellcheck
-      SHFMT_VERSION: v3.13.1
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@main
+        with:
+          persist-credentials: false
 
-      - name: Install pinned shellcheck + shfmt
+      - name: Install latest shellcheck + shfmt
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"
           tmp="$(mktemp -d)"
-          curl -fsSL "https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_VERSION}/shellcheck-${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" \
-            | tar -xJ -C "$tmp"
-          mv "$tmp/shellcheck-${SHELLCHECK_VERSION}/shellcheck" "$HOME/.local/bin/shellcheck"
-          curl -fsSL "https://github.com/mvdan/sh/releases/download/${SHFMT_VERSION}/shfmt_${SHFMT_VERSION}_linux_amd64" \
-            -o "$HOME/.local/bin/shfmt"
-          chmod +x "$HOME/.local/bin/shellcheck" "$HOME/.local/bin/shfmt"
+          trap 'rm -rf -- "$tmp"' EXIT
+          gh release download --repo koalaman/shellcheck --pattern '*linux.x86_64.tar.xz' --output "$tmp/shellcheck.tar.xz"
+          tar -xJ --strip-components=1 -C "$tmp" -f "$tmp/shellcheck.tar.xz"
+          install -m 755 "$tmp/shellcheck" "$HOME/.local/bin/shellcheck"
+          gh release download --repo mvdan/sh --pattern '*_linux_amd64' --output "$tmp/shfmt"
+          install -m 755 "$tmp/shfmt" "$HOME/.local/bin/shfmt"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       # Without Lua the global-workspace adapter contracts skip silently.

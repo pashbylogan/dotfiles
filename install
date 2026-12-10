@@ -465,7 +465,7 @@ if have hyprctl && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
   errs="$(hyprctl configerrors 2>/dev/null || true)"
   # Clean when output is empty/whitespace or contains "no error". Don't rely on
   # `grep -v` exit status over empty input (varies across grep implementations).
-  if [ -z "${errs//[[:space:]]/}" ] || printf '%s' "$errs" | grep -qiF 'no error'; then
+  if [ -z "${errs//[[:space:]]/}" ] || grep -qiF 'no error' <<<"$errs"; then
     success "no Hyprland config errors"
   else
     warn "hyprctl reported config issues:"

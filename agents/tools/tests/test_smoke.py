@@ -8,12 +8,12 @@ import sys
 import pytest
 
 # Runtime stays disposable; dotfiles owns the recipe and tests. [D-AGENT-SKILLS]
-ROOT = Path.home() / '.local/share/unclebob-tools'
+VENV = Path(os.environ.get('UV_PROJECT_ENVIRONMENT') or Path.home() / '.local/share/unclebob-tools/.venv')
 
 
 def run(tool, cwd, *args):
     result = subprocess.run(
-        [str(ROOT / '.venv/bin' / tool), *args], cwd=cwd,
+        [str(VENV / 'bin' / tool), *args], cwd=cwd,
         text=True, capture_output=True, timeout=90,
         env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'},
     )
