@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 from agent_skills import REPO, atomic_json, atomic_write, install_lock, real_parents
 
@@ -215,8 +216,16 @@ class AgentConfig:
         self.pi.plan()
         for relative in STATIC:
             real_parents(self.home / relative, self.home)
-        # A dry run surfaces all conflicts before guidance is deployed.
-        subprocess.run(self.stow_command() + ['--simulate'], check=True)
+        # A dry run surfaces all conflicts before guidance is deployed; capture it
+        # so Stow's routine simulation notice only prints if the check fails.
+        try:
+            subprocess.run(self.stow_command() + ['--simulate'],
+                           check=True, text=True, capture_output=True)
+        except subprocess.CalledProcessError as error:
+            detail = (error.stderr or error.stdout or '').strip()
+            if detail:
+                sys.stderr.write(detail + '\n')
+            raise
         subprocess.run(self.stow_command(), check=True)
         canonical = self.home / CANONICAL
         if not canonical.exists() or canonical.read_bytes() != content:

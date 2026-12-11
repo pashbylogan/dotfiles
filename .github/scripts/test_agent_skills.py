@@ -147,6 +147,7 @@ class SkillDeploymentTests(unittest.TestCase):
         self.assertEqual(run.call_count, 2)
         for call in run.call_args_list:
             self.assertNotEqual(call.kwargs['env']['UV_PROJECT_ENVIRONMENT'], str(self.deploy.runtime / '.venv'))
+            self.assertEqual(call.kwargs['env']['UV_LINK_MODE'], 'copy')
         self.assertFalse(self.dest.exists())
         self.assertFalse(self.deploy.state.exists())
 

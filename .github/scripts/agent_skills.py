@@ -165,7 +165,8 @@ class Deployment:
             plan = self.plan(stage)
             shutil.copyfile(self.recipe / 'pyproject.toml', stage / 'pyproject.toml')
             candidate = stage / '.venv'
-            staged_env = {**env, 'UV_PROJECT_ENVIRONMENT': str(candidate)}
+            # /tmp is often a separate filesystem from ~/.cache/uv, where hardlinks cannot cross.
+            staged_env = {**env, 'UV_PROJECT_ENVIRONMENT': str(candidate), 'UV_LINK_MODE': 'copy'}
             sync = ['uv', 'sync', '--project', str(stage)]
             subprocess.run([*sync, '--upgrade'], env=staged_env, check=True)
             subprocess.run([str(candidate / 'bin/pytest'), '-q', '-p', 'no:cacheprovider',

@@ -1,4 +1,6 @@
 """Static assets, guidance and Pi configuration preserve unrelated state. [D-AGENT-SKILLS] [D-PI-WEB]"""
+from contextlib import redirect_stderr
+import io
 from pathlib import Path
 import subprocess
 import tempfile
@@ -94,9 +96,14 @@ class AgentConfigTests(unittest.TestCase):
             dest.unlink()
 
     def test_stow_conflict_does_not_publish_guidance(self):
-        with patch('agent_config.subprocess.run', side_effect=subprocess.CalledProcessError(1, 'stow')):
-            with self.assertRaises(subprocess.CalledProcessError):
-                self.config.install()
+        error = subprocess.CalledProcessError(1, 'stow', stderr='WARNING! stowing would cause conflicts\n')
+        stderr = io.StringIO()
+        with patch('agent_config.subprocess.run', side_effect=error) as run:
+            with redirect_stderr(stderr):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    self.config.install()
+        self.assertTrue(run.call_args.kwargs.get('capture_output'))
+        self.assertIn('would cause conflicts', stderr.getvalue())
         self.assertFalse(self.config.state.exists())
         self.assertFalse((self.home / CANONICAL).exists())
 
