@@ -75,16 +75,18 @@ replace the user-wide profile; review them before trust. [D-PI-WEB]
 
 Shared instructions deploy as one copy at `~/.agents/AGENTS.md`, Omarchy 4.6's
 shared rules file. Pi's `~/.pi/agent/AGENTS.md`, Codex's `~/.codex/AGENTS.md`,
-Claude's `~/.claude/CLAUDE.md` and OpenCode's `~/.config/opencode/AGENTS.md` are
-symlinks to it — the layout `omarchy agent instructions` creates, so that command
-changes nothing, and headless hosts get the same layout. Edit
+Claude's `~/.claude/CLAUDE.md`, OpenCode's `~/.config/opencode/AGENTS.md` and
+Antigravity's `~/.gemini/config/AGENTS.md` are symlinks to it — the layout
+`omarchy agent instructions` creates, so that command changes nothing, and
+headless hosts get the same layout. Edit
 `instructions/AGENTS.md` here, not the deployed copy. Existing differing
 instructions stop installation; review and save them before explicitly resolving
 the conflict. [D-AGENT-SKILLS]
 
 Skills deploy to:
 
-- `~/.agents/skills/`: the shared native location for Pi and Codex.
+- `~/.agents/skills/`: the shared native location for Pi, Codex and Antigravity
+  (1.5.16+; its own `~/.gemini/config/skills/` wins on name clashes).
 - `~/.claude/skills/`: compatibility copies, except `simplify` (keep Claude's native command).
 - `~/.config/opencode/skills/`: compatibility copies pending positive discovery
   evidence for the installed OpenCode version. Latest docs advertise the shared

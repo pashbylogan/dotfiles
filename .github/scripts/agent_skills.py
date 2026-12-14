@@ -13,8 +13,8 @@ import tempfile
 
 REPO = Path(__file__).resolve().parents[2]
 TOOLS = ('crapper', 'dryer', 'mutator')
-# Codex and Pi discover the shared root natively. Keep OpenCode's compatibility
-# copy until its installed API can confirm native shared-root discovery.
+# Codex, Pi and Antigravity discover the shared root natively. Keep OpenCode's
+# compatibility copy until its installed API can confirm shared-root discovery.
 ROOTS = ('.agents/skills', '.claude/skills', '.config/opencode/skills')
 
 

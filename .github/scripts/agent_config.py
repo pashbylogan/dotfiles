@@ -21,8 +21,8 @@ SOL_LOCK = ':(exclude)package-lock.json'
 # Omarchy 4.6's shared rules file; each harness entry point links to it, the
 # layout `omarchy agent instructions` creates, so that command finds nothing to do.
 CANONICAL = '.agents/AGENTS.md'
-LINKS = ('.pi/agent/AGENTS.md', '.codex/AGENTS.md',
-         '.claude/CLAUDE.md', '.config/opencode/AGENTS.md')
+LINKS = ('.pi/agent/AGENTS.md', '.codex/AGENTS.md', '.claude/CLAUDE.md',
+         '.config/opencode/AGENTS.md', '.gemini/config/AGENTS.md')
 STATIC = {
     '.claude/statusline-command.sh': 'claude/.claude/statusline-command.sh',
     '.claude/output-styles/plain.md': 'claude/.claude/output-styles/plain.md',

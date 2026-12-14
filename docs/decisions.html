@@ -309,14 +309,15 @@
               <code>agents/harnesses/</code>; mutable settings retain jq deltas,
               and credentials/state stay local. Shared instructions are one
               managed copy at Omarchy 4.6's <code>~/.agents/AGENTS.md</code>;
-              the Claude, Codex, Pi and OpenCode entry points
+              the Claude, Codex, Pi, OpenCode and Antigravity entry points
               (<code>~/.claude/CLAUDE.md</code>,
               <code>~/.codex/AGENTS.md</code>,
               <code>~/.pi/agent/AGENTS.md</code>,
-              <code>~/.config/opencode/AGENTS.md</code>) are symlinks to it —
-              the layout <code>omarchy agent instructions</code> creates, so
-              that command and picking a default agent find nothing to change,
-              and headless hosts get the same layout without Omarchy. Skills use
+              <code>~/.config/opencode/AGENTS.md</code>,
+              <code>~/.gemini/config/AGENTS.md</code>) are symlinks to it — the
+              layout <code>omarchy agent instructions</code> creates, so that
+              command and picking a default agent find nothing to change, and
+              headless hosts get the same layout without Omarchy. Skills use
               managed copies. A T3-only instruction section keeps ephemeral
               non-project artifacts under <code>/tmp</code> and favors direct
               work, one coordinator, targeted evidence, actionable updates,
@@ -336,8 +337,9 @@
               replacements, and retain rollback evidence. T3 owns live
               capabilities, launch, permissions, isolation and lifecycle; these
               labels do not create native agent types, aliases or a second
-              router. Pi and Codex discover the shared skill root natively; the
-              local Codex API confirmed duplicate discovery before obsolete
+              router. Pi, Codex and Antigravity discover the shared skill root
+              natively (Antigravity since 1.5.16, per its bundled changelog);
+              the local Codex API confirmed duplicate discovery before obsolete
               managed Codex copies were archived. Retain OpenCode compatibility
               copies: v2.1.4's API did not confirm discovery, despite latest
               documentation. Use ownership hashes to reject local edits and
@@ -1970,7 +1972,11 @@
           <code>1795441383.sh</code> replace the mise agent tools and uv with
           packages.
           <code>/usr/share/omarchy/bin/omarchy-agent-instructions</code> links
-          harness instructions to <code>~/.agents/AGENTS.md</code>, and
+          harness instructions to <code>~/.agents/AGENTS.md</code>, including
+          Antigravity's <code>~/.gemini/config/AGENTS.md</code>. The changelog
+          bundled in <code>antigravity-cli</code> 1.5.30 records 1.5.16 adding
+          discovery of <code>~/.agents/skills</code>, with
+          <code>~/.gemini</code> skills winning name clashes.
           <code>/usr/share/omarchy/bin/omarchy-agent-pi-defaults</code> links
           Omarchy's Pi package into <code>~/.pi/agent/extensions/omarchy</code>
           and lets a user folder of that name win;
