@@ -190,9 +190,10 @@ make verify-agents
 
 Restart agent sessions, or `/reload` in Pi. Update channels and conflict
 resolution are documented in [`agents/README.md`](agents/README.md).
-The isolated tool environment is disposable local state. The optional UML viewer is not installed. Codex, Pi and Antigravity use
+The isolated tool environment is disposable local state. The optional UML viewer is not installed. Codex and Pi use
 `~/.agents/skills/` directly; OpenCode retains compatibility copies until the
-installed version's shared-root discovery is positively verified.
+installed version's shared-root discovery is positively verified, and Antigravity
+gets copies in `~/.gemini/config/skills/`, the folder T3 Code mirrors for it.
 
 Ask another agent to use `simplify` (Pi: `/skill:simplify [target or focus]`)
 and it runs Claude Code's native `/simplify` in a T3 subagent on the same

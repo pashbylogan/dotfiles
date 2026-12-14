@@ -19,10 +19,11 @@ SOL_SOURCE = 'git:github.com/NVlabs/SoL-Pi'
 SOL_LOCK = ':(exclude)package-lock.json'
 
 # Omarchy 4.6's shared rules file; each harness entry point links to it, the
-# layout `omarchy agent instructions` creates, so that command finds nothing to do.
+# layout `omarchy agent instructions` creates. Antigravity's is ~/.gemini/AGENTS.md,
+# not Omarchy's config/ path: T3 Code's agy profile mirrors only the top-level file.
 CANONICAL = '.agents/AGENTS.md'
 LINKS = ('.pi/agent/AGENTS.md', '.codex/AGENTS.md', '.claude/CLAUDE.md',
-         '.config/opencode/AGENTS.md', '.gemini/config/AGENTS.md')
+         '.config/opencode/AGENTS.md', '.gemini/AGENTS.md')
 STATIC = {
     '.claude/statusline-command.sh': 'claude/.claude/statusline-command.sh',
     '.claude/output-styles/plain.md': 'claude/.claude/output-styles/plain.md',

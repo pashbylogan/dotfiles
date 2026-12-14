@@ -13,9 +13,11 @@ import tempfile
 
 REPO = Path(__file__).resolve().parents[2]
 TOOLS = ('crapper', 'dryer', 'mutator')
-# Codex, Pi and Antigravity discover the shared root natively. Keep OpenCode's
-# compatibility copy until its installed API can confirm shared-root discovery.
-ROOTS = ('.agents/skills', '.claude/skills', '.config/opencode/skills')
+# Codex and Pi discover the shared root natively. Antigravity under T3 Code
+# (GEMINI_HOME=profile) only mirrors ~/.gemini/config/skills, Omarchy's agy root.
+# Keep OpenCode's copy until its installed API confirms shared-root discovery.
+ROOTS = ('.agents/skills', '.claude/skills', '.config/opencode/skills',
+         '.gemini/config/skills')
 
 
 def digest(directory):

@@ -6,7 +6,7 @@ conversation history, caches or downloaded runtime packages. [D-AGENT-SKILLS]
 
 The `hill-climb` skill designs eval-driven iteration loops; its `SKILL.md` and
 `references/` are preserved unchanged from the user-supplied `hill-climb.skill`
-archive. It deploys to all three managed skill roots below. [D-AGENT-SKILLS]
+archive. It deploys to all four managed skill roots below. [D-AGENT-SKILLS]
 
 ## Layout and ownership
 
@@ -76,22 +76,29 @@ replace the user-wide profile; review them before trust. [D-PI-WEB]
 Shared instructions deploy as one copy at `~/.agents/AGENTS.md`, Omarchy 4.6's
 shared rules file. Pi's `~/.pi/agent/AGENTS.md`, Codex's `~/.codex/AGENTS.md`,
 Claude's `~/.claude/CLAUDE.md`, OpenCode's `~/.config/opencode/AGENTS.md` and
-Antigravity's `~/.gemini/config/AGENTS.md` are symlinks to it — the layout
-`omarchy agent instructions` creates, so that command changes nothing, and
-headless hosts get the same layout. Edit
+Antigravity's `~/.gemini/AGENTS.md` are symlinks to it — the layout
+`omarchy agent instructions` creates, and headless hosts get the same layout.
+The one difference is Antigravity: Omarchy links `~/.gemini/config/AGENTS.md`,
+but T3 Code runs `agy` from a private profile that mirrors only
+`~/.gemini/AGENTS.md`. Standalone `agy` reads either, so the repo uses the
+top-level path only; if Omarchy recreates its link, `agy` loads the shared
+file once. Edit
 `instructions/AGENTS.md` here, not the deployed copy. Existing differing
 instructions stop installation; review and save them before explicitly resolving
 the conflict. [D-AGENT-SKILLS]
 
 Skills deploy to:
 
-- `~/.agents/skills/`: the shared native location for Pi, Codex and Antigravity
-  (1.5.16+; its own `~/.gemini/config/skills/` wins on name clashes).
+- `~/.agents/skills/`: the shared native location for Pi and Codex.
 - `~/.claude/skills/`: compatibility copies, except `simplify` (keep Claude's native command).
 - `~/.config/opencode/skills/`: compatibility copies pending positive discovery
   evidence for the installed OpenCode version. Latest docs advertise the shared
   root, but the installed v2.1.4 skill API returned no skills during the probe.
   Do not remove this compatibility path based on docs alone.
+- `~/.gemini/config/skills/`: Antigravity copies, beside Omarchy's own skill
+  links there. Standalone `agy` 1.5.16+ also reads `~/.agents/skills/`, but T3
+  Code runs it with `GEMINI_HOME` set to a private profile that mirrors only
+  this folder, so the shared root never reaches T3's Antigravity sessions.
 
 Codex's native shared-root discovery was verified through its local app-server
 `skills/list` API, which reported both the shared copies and the old Codex-specific

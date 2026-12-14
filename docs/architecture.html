@@ -222,10 +222,11 @@
         URLs and the rolling tool recipe. Its <code>harnesses/</code> directory
         is a separate Stow directory for static Claude/Pi assets; mutable
         settings retain jq merges. Shared guidance and skills use managed copies
-        rather than checkout-dependent links. Codex, Pi and Antigravity use the
-        native shared skill root; OpenCode retains compatibility copies until
-        verified in its installed version. Runtime state and credentials stay
-        outside the repo. See
+        rather than checkout-dependent links. Codex and Pi use the native shared
+        skill root; OpenCode retains compatibility copies until verified in its
+        installed version, and Antigravity gets copies in Omarchy's
+        <code>~/.gemini/config/skills</code>, the folder T3 Code mirrors.
+        Runtime state and credentials stay outside the repo. See
         <a href="decisions.html#D-AGENT-SKILLS">D-AGENT-SKILLS</a>.
       </p>
 
